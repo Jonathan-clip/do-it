@@ -1,9 +1,9 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-11-28.26-no-project'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-11-29.3-up-width'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
-const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
+const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
 const TS_KEY = DEMO ? 'doit-demo-updated-v1' : 'doit-updated-v1';
 const SYNC_KEY = DEMO ? 'doit-demo-synced-v1' : 'doit-synced-v1';
 // v2 structure: a task that had subtasks becomes a "job" (task) and each subtask an action; every other old task is already an action.
@@ -29,7 +29,7 @@ function migrate2(d) {
   });
   d.tasks = keep; d.v = 2; return d;
 }
-const COLS = ['visions', 'tasks', 'habits', 'lists', 'goals', 'projects', 'jobs', 'rhythm', 'dayRewards', 'breakIdeas', 'cheers', 'topics', 'sessions', 'knowledge', 'kcols'], MAPS = ['weeks', 'notes', 'journal', 'focus', 'org', 'rhythmLog', 'dayLog', 'review', 'visual', 'assist'];
+const COLS = ['visions', 'tasks', 'habits', 'lists', 'goals', 'projects', 'jobs', 'rhythm', 'dayRewards', 'breakIdeas', 'cheers', 'topics', 'sessions', 'knowledge', 'kcols', 'diary'], MAPS = ['weeks', 'notes', 'journal', 'focus', 'org', 'rhythmLog', 'dayLog', 'review', 'visual', 'assist'];
 const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return h + ':' + str.length; };
 function itemHashes(d) { // one entry per collection item / per dated entry, so changes and deletions can be tracked
   const o = {};
@@ -218,7 +218,7 @@ function knowOpen(id) {
     + '<button class="nmitem danger" data-act="knowDel" data-id="' + it.id + '"><span class="nmic">🗑</span>מחיקה</button></div>'
     + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
 }
-const MORE_TABS = ['week', 'know', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
+const MORE_TABS = ['week', 'know', 'diary', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
 const state = { tab: 'today', date: TODAY(), upStart: TODAY(), upDays: 14, upMode: 'three', upDay: TODAY(), up3: TODAY(), upWeek: TODAY(), upMonth: TODAY().slice(0, 7), upSel: TODAY(), taskFilter: 'open', allMode: 'list', jDate: TODAY(), openList: null, openProject: null, openJob: null, goalFilter: 'active', weekStart: weekStart(TODAY()) };
 try { if (D().assist && D().assist.homeTab === 'map') state.tab = 'map'; } catch (e) {}
 state.mode = (() => { try { const m = localStorage.getItem('doit-mode'); if (m === 'plan' || m === 'do') return m; } catch (e) {} return window.matchMedia && matchMedia('(max-width: 700px)').matches ? 'do' : 'plan'; })();
@@ -259,7 +259,7 @@ const subProg = t => (t.subs && t.subs.length) ? `${t.subs.filter(s => s.done).l
 const overdue = () => D().tasks.filter(t => !t.done && t.date && t.date < TODAY());
 const habitsOn = d => D().habits.filter(h => h.days.includes(parse(d).getDay())).sort((a, b) => (b.energy || 0) - (a.energy || 0));
 const habitDone = (h, d) => !!h.log[d];
-function backTo() { const t = state.tab; if (['wins', 'habits', 'goals', 'cheer'].includes(t)) return { t: 'momentum', l: 'מומנטום' }; if (t === 'lists') return { t: 'know', l: 'המוח השני' }; return { t: 'more', l: 'עוד' }; }
+function backTo() { const t = state.tab; if (['wins', 'habits', 'goals', 'cheer'].includes(t)) return { t: 'momentum', l: 'מומנטום' }; if (t === 'lists' || t === 'diary') return { t: 'know', l: 'המוח השני' }; return { t: 'more', l: 'עוד' }; }
 function habitWeek(h) { const d = TODAY(); let sc = 0, dn = 0; for (let i = 0; i < 7; i++) { const x = addDays(d, -i); if (h.days.includes(parse(x).getDay())) { sc++; if (habitDone(h, x)) dn++; } } return '🌱 השבוע ' + dn + ' מתוך ' + sc; }
 function momWeek() {
   const from = addDays(TODAY(), -6);
@@ -368,7 +368,7 @@ function tasksBlock(d, ts) {
   if (!ts.length) return d === TODAY() ? '' : '<div class="empty">אין פעולות ליום הזה</div>';
   if (state.showAll) return rows(open) + (open.length > 3 ? '<button class="btn ghost more3" data-act="toggleShowAll">הצג רק שלוש</button>' : '') + (ts.some(t => t.ord !== undefined) ? '<button class="lnk" data-act="resetOrder">↺ חזרה לסדר אוטומטי</button>' : '');
   const anch = open.filter(t => t.start), rest = open.filter(t => !t.start);
-  const manual = ts.some(t => t.ord !== undefined), first = rest.filter(t => t.id === f.mitId), pk = (manual ? rest : [...first, ...rest.filter(t => t.id !== f.mitId)]).slice(0, f.energy === 'flood' ? 1 : 3), pick = [...anch, ...pk];
+  const manual = ts.some(t => t.ord !== undefined), first = rest.filter(t => f.mitIds.includes(t.id)), pk = (manual ? rest : [...first, ...rest.filter(t => !f.mitIds.includes(t.id))]).slice(0, f.energy === 'flood' ? 1 : 3), pick = [...anch, ...pk];
   const hidden = open.length - pick.length;
   return (pick.length ? rows(pick) : '<div class="empty">🎉 סיימת את כל הפעולות להיום</div>')
     + (manual ? '<button class="lnk" data-act="resetOrder">↺ חזרה לסדר אוטומטי</button>' : '')
@@ -376,7 +376,7 @@ function tasksBlock(d, ts) {
 }
 function nextTask(excludeId) { // the single suggestion after finishing: the MIT first, then by the current order
   const T = TODAY(), f = focusOn(T), open = tasksOn(T).filter(t => !t.done && t.id !== excludeId);
-  return open.find(t => t.id === f.mitId) || open[0] || null;
+  return open.find(t => f.mitIds.includes(t.id)) || open[0] || null;
 }
 function toast(html, ms = 9000) {
   const el = $('#toast'); el.innerHTML = html; el.hidden = false; clearTimeout(toast.t);
@@ -734,10 +734,72 @@ function reviewSheet() {
    <div class="actions"><button type="button" class="btn ghost" data-act="reviewLater">אין צורך</button><button class="btn">שמור והמשך</button></div></form>`);
   $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); D().review[y] = { met: f.get('met') || '', improve: f.get('improve').trim(), at: new Date().toISOString() }; Store.save(); closeSheet(); setTimeout(askFocus, 250); };
 }
+let writeSnooze = false, wakeLock = null;
+function diaryAppend(text) { // one page per day in the diary (inside "המוח השני"); each writing is added to it with the time
+  text = (text || '').trim(); if (!text) return false;
+  const T = TODAY(), id = 'dy_' + T, now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), block = hm + '\n' + text;
+  const p = D().diary.find(x => x.id === id);
+  if (p) { p.text += '\n\n' + block; p.upd = now.toISOString(); } else D().diary.push({ id, date: T, text: block, upd: now.toISOString() });
+  Store.save(); return true;
+}
+function diaryWriter(morning) { // a dark, quiet screen with only a writing field
+  closeSheet(); let o = document.getElementById('writeDim'); if (o) { clearInterval(o._t); o.remove(); }
+  o = document.createElement('div'); o.id = 'writeDim'; o.className = 'typing'; o.dataset.morning = morning ? '1' : '';
+  o.innerHTML = '<textarea id="wdText" placeholder="מה שלומי? מה עובר עליי? מה חשוב לי שיקרה היום או בימים הקרובים?" aria-label="רישום ביומן"></textarea><div class="wdbar"><button class="wdend" data-act="diaryCancel">חזרה</button><button class="wdend on" data-act="diarySave">שמור</button><button class="wdend" data-act="diaryTasks">שמור והפוך שורות לפעולות</button></div>';
+  document.body.appendChild(o); $('#wdText').focus();
+}
+function diaryDone(toTasks) {
+  const o = document.getElementById('writeDim'); if (!o) return; const morning = !!o.dataset.morning, txt = $('#wdText').value;
+  const saved = diaryAppend(txt), n = toTasks ? addTodayTasks(txt.split('\n')) : 0;
+  paperClose();
+  if (saved) toast('<span>📓 נשמר ביומן' + (n ? ' · נוצרו ' + n + ' פעולות להיום' : '') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 4000);
+  if (morning) writeFinish(); else render();
+}
+function diaryEditSheet(d) {
+  const p = D().diary.find(x => x.date === d); if (!p) return;
+  sheet('<h1>' + longDate(d) + '</h1><form id="f"><textarea name="text" rows="12" style="min-height:240px">' + esc(p.text) + '</textarea><div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="diaryDel" data-d="' + d + '">🗑 מחק את היום הזה מהיומן</button></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const v = $('#f').text.value.trim(); if (v) { p.text = v; p.upd = new Date().toISOString(); Store.save(); } closeSheet(); render(); };
+}
+function writeFinish() { fo(TODAY()).writeAsked = new Date().toISOString(); Store.save(); closeSheet(); setTimeout(askMorning, 250); }
+const addTodayTasks = lines => { const T = TODAY(); let n = 0; lines.map(x => x.trim()).filter(Boolean).forEach(l => { D().tasks.push({ id: uid(), title: l, date: T, done: false, priority: 0, energy: 3, mins: 15, brainless: false, print: false, visionId: '', projectId: '', notes: '', subs: [] }); n++; }); return n; };
+const WRITE_CALM = ['רק אתה והדף.', 'אין מה למהר.', 'מה שעולה, עולה.', 'אין כתיבה נכונה או לא נכונה.', 'תן לזה לצאת.', 'נשימה אחת איטית, ואז ממשיכים.'];
+function paperOpen() { // a dark, quiet screen with no time limit while writing in the notebook
+  closeSheet(); let o = document.getElementById('writeDim'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'writeDim'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'רישום במחברת');
+  o.innerHTML = '<div class="wdbreath" aria-hidden="true"></div><div class="wdtxt" id="wdTxt">' + WRITE_CALM[0] + '</div><button class="wdend" data-act="paperDone">סיימתי לכתוב</button>';
+  document.body.appendChild(o);
+  let i = 0; o._t = setInterval(() => { i = (i + 1) % WRITE_CALM.length; const t = document.getElementById('wdTxt'); if (!t) return; t.style.opacity = 0; setTimeout(() => { t.textContent = WRITE_CALM[i]; t.style.opacity = 1; }, 600); }, 14000);
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {}
+}
+function paperClose() { const o = document.getElementById('writeDim'); if (o) { clearInterval(o._t); o.remove(); } try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+function writeSheet(view) { // the very first moment after the breathing: write freely, here or in a notebook
+  const bar = morningBar('write');
+  if (view === 'photo') {
+    sheet('<h1>📷 צילום הדף</h1><p class="sub">צלם את הדף. אשמור אותו ב"המוח השני", ותוכל להזין לידו את הפעולות שרשמת.</p>'
+      + '<input type="file" id="wImg" accept="image/*" capture="environment" hidden>'
+      + '<div class="actions"><button type="button" class="btn ghost" data-act="writeNext">המשך בלי צילום</button><button type="button" class="btn" data-act="writePhoto">📷 צלם</button></div>');
+    $('#wImg').onchange = e => { const file = e.target.files[0]; if (!file) return; shrinkPhoto(file, url => writeSheet({ img: url })); };
+    return;
+  }
+  if (view && view.img) {
+    sheet('<h1>הפעולות מהדף</h1><img src="' + view.img + '" alt="" class="kimg" style="max-height:34vh;object-fit:contain"><form id="f"><label>כתוב כאן פעולה בכל שורה, בלי למהר</label><textarea name="text" rows="5" autofocus placeholder="לכתוב מייל ללקוח&#10;להתקשר לרופא"></textarea>'
+      + '<div class="actions"><button type="button" class="btn ghost" data-act="writeNext">דלג</button><button class="btn">הוסף פעולות להיום</button></div></form>');
+    if (JSON.stringify(D()).length < K_MAX_TOTAL) { D().knowledge.push({ id: uid(), at: new Date().toISOString(), pinned: false, title: 'רישום בוקר ' + shortDate(TODAY()), text: '', url: '', img: view.img, file: null, cols: [] }); Store.save(); }
+    else toast('<span>המקום בזיכרון המקומי כמעט מלא, התמונה לא נשמרה.</span><button data-act="toastClose" aria-label="סגור">✕</button>', 6000);
+    $('#f').onsubmit = e => { e.preventDefault(); const n = addTodayTasks($('#f').text.value.split('\n')); if (n) toast('<span>✅ נוספו ' + n + ' פעולות להיום</span><button data-act="toastClose" aria-label="סגור">✕</button>', 4000); writeFinish(); };
+    return;
+  }
+  sheet('<h1>בוקר טוב 👋</h1>' + bar + '<p style="font-size:17px;line-height:1.6">קח כמה דקות לרשום מה שלומך, מה עובר עליך, ואם בא לך גם מה חשוב לך שיקרה היום או בימים הקרובים.</p>'
+    + '<p class="sub">אפשר לצלם לי את הדף כדי שאוכל לרשום ממנו פעולות, או להזין אותן בעצמך.</p>'
+    + '<button class="btn" style="width:100%;margin-top:10px" data-act="writeType">✍️ להתחיל רישום כאן ביומן</button>'
+    + '<button class="btn ghost" style="width:100%;margin-top:8px" data-act="writePaper">📓 להתחיל רישום במחברת</button>'
+    + '<div style="text-align:center;margin-top:10px"><button type="button" class="lnk" data-act="writeNext">אין צורך</button></div>');
+}
 const Morning = { plan: [], active: false };
 const morningEligible = () => {
   const T = TODAY(), y = addDays(T, -1), f = D().focus[T] || {}, fe = focusOn(T);
   return {
+    write: !writeSnooze && !f.writeAsked && !workedToday() && new Date().getHours() < 14,
     breath: !breathSnooze && breathOn() && !breathDone(T) && !f.breathAsked && !workedToday() && new Date().getHours() < 14,
     visual: featOn('morningVisual') && !visualSnooze && !D().visual[T] && !workedToday() && !f.visualAsked && new Date().getHours() < 14,
     review: featOn('morningReview') && !reviewSnooze && !D().review[y] && !f.reviewAsked && (wasOn(y).length > 0 || ((D().focus[y] || {}).workTotal || 0) > 0),
@@ -753,8 +815,9 @@ function askMorning() {
   if (!D().tasks.length) return; // a brand-new user has nothing to review or plan: no popups
   if (!$('#sheet').hidden || !$('#run').hidden) return;
   const el = morningEligible();
-  if (!Morning.active) { Morning.plan = ['breath', 'visual', 'review', 'focus'].filter(k => el[k]); if (!Morning.plan.length) return; Morning.active = true; }
+  if (!Morning.active) { Morning.plan = ['breath', 'write', 'visual', 'review', 'focus'].filter(k => el[k]); if (!Morning.plan.length) return; Morning.active = true; }
   if (el.breath) return breathOffer();
+  if (el.write) return writeSheet();
   if (el.visual) return visualOffer();
   if (el.review) return reviewSheet();
   if (el.focus) return askFocus();
@@ -1287,8 +1350,8 @@ const cheerPick = (L, shift) => { if (!L.length) return null; const n = Math.flo
 const reminder = () => { const c = cheerPick(cheerAll(), state.remShift); return c ? c.text : REMINDERS[0]; };
 const stuckLine = () => { const a = cheerAll(), h = a.filter(c => ['delay', 'tired', 'fear'].includes(c.cat)), L = h.length ? h : a, c = L.length ? L[((state.stuckShift || 0) % L.length + L.length) % L.length] : null; return c ? c.text : REMINDERS[0]; };
 /* ---------- Daily focus: the most important task and the "fun" of the day; asked at the start of the day when missing ---------- */
-const focusOn = d => { const f = D().focus[d] || {}, t = f.mitId ? D().tasks.find(x => x.id === f.mitId) : null, u = f.funId ? D().tasks.find(x => x.id === f.funId) : null; return { mit: t ? t.title : (f.mit || ''), mitId: t ? t.id : '', fun: u ? u.title : (f.fun || ''), funId: u ? u.id : '', energy: normEnergy(f.energy) }; };
-const hxMark = t => { if (!hxOn()) return ''; const f = focusOn(TODAY()); return (f.mitId === t.id ? '<span class="fmark mit" title="הכי חשוב לי שיקרה היום" aria-label="הכי חשוב היום">★</span>' : '') + (f.funId === t.id ? '<span class="fmark fun" title="משימת הפאן של היום" aria-label="משימת הפאן">☺</span>' : ''); };
+const focusOn = d => { const f = D().focus[d] || {}, pick = (ids, one) => (ids && ids.length ? ids : (one ? [one] : [])).map(i => D().tasks.find(x => x.id === i)).filter(Boolean), ms = pick(f.mitIds, f.mitId), us = pick(f.funIds, f.funId); return { mit: ms.length ? ms.map(t => t.title).join(' · ') : (f.mit || ''), mitId: ms.length ? ms[0].id : '', mitIds: ms.map(t => t.id), fun: us.length ? us.map(t => t.title).join(' · ') : (f.fun || ''), funId: us.length ? us[0].id : '', funIds: us.map(t => t.id), energy: normEnergy(f.energy) }; };
+const hxMark = t => { if (!hxOn()) return ''; const f = focusOn(TODAY()); return (f.mitIds.includes(t.id) ? '<span class="fmark mit" title="הכי חשוב לי שיקרה היום" aria-label="הכי חשוב היום">★</span>' : '') + (f.funIds.includes(t.id) ? '<span class="fmark fun" title="משימת הפאן של היום" aria-label="משימת הפאן">☺</span>' : ''); };
 function hxFocusNote(d) { // text-only choices (not tied to a task) and the quiet way to set them
   const f = focusOn(d), bits = [];
   if (f.mit && !f.mitId) bits.push('<span class="fmark mit">★</span> ' + esc(f.mit));
@@ -1306,16 +1369,18 @@ function focusCard(d) {
 let focusSnooze = false;
 function focusSheet(d) { // the morning sheet: one dropdown per choice, so it stays short and calm
   const f = focusOn(d), raw = D().focus[d] || {}, prevImp = (D().review[addDays(d, -1)] || {}).improve;
-  const open = tasksOn(d).filter(t => !t.done).slice(0, 30), cur = f.mitId && open.some(t => t.id === f.mitId) ? f.mitId : (f.mit ? '__other' : ''), curF = f.funId && open.some(t => t.id === f.funId) ? f.funId : (f.fun ? '__other' : '');
+  const open = tasksOn(d).filter(t => !t.done).slice(0, 40);
+  const chkList = (name, ids) => '<div class="pickbox">' + (open.length ? open.map(t => '<label class="pickrow"><input type="checkbox" name="' + name + '" value="' + t.id + '" ' + (ids.includes(t.id) ? 'checked' : '') + '><span>' + esc(t.title) + '</span></label>').join('') : '<div class="sub" style="padding:8px">אין עדיין פעולות להיום</div>') + '</div>';
   sheet(`<h1>${d === TODAY() ? 'בוקר טוב 👋' : 'מיקוד היום'}</h1>${d === TODAY() ? morningBar('focus') : ''}
   <div class="focusnote">💬 ${esc(reminder())}${prevImp ? '<br>🔸 אתמול רצית לשפר: ' + esc(prevImp) : ''}</div>
   <form id="f" class="focusform">
-   <label>⭐ איזו משימה הכי חשוב לי שתקרה היום?</label>
-   <select name="mitSel"><option value="">בחר פעולה...</option>${open.map(t => '<option value="' + t.id + '" ' + (cur === t.id ? 'selected' : '') + '>' + esc(t.title) + '</option>').join('')}<option value="__other" ${cur === '__other' ? 'selected' : ''}>✏️ אחרת, אכתוב בעצמי</option></select>
-   <input name="mit" value="${esc(f.mitId ? '' : f.mit)}" autocomplete="off" placeholder="כתוב את הפעולה החשובה" ${cur === '__other' ? '' : 'hidden'}>
-   <label>🎉 מה משימת הפאן שלי להיום?</label>
-   <select name="funSel"><option value="">בחר פעולה...</option>${open.map(t => '<option value="' + t.id + '" ' + (curF === t.id ? 'selected' : '') + '>' + esc(t.title) + '</option>').join('')}<option value="__other" ${curF === '__other' ? 'selected' : ''}>✏️ אחרת, אכתוב בעצמי</option></select>
-   <input name="fun" value="${esc(f.funId ? '' : f.fun)}" autocomplete="off" placeholder="משהו שמשמח אותך לקראתו" ${curF === '__other' ? '' : 'hidden'}>
+   <label>⭐ אילו פעולות הכי חשוב לי שיקרו היום? <span class="sub">אפשר לסמן כמה</span></label>
+   ${chkList('mitSel', f.mitIds)}
+   <div class="sub" id="mitHint" hidden>יותר מ-3 פעולות חשובות זה הרבה ליום אחד. אפשר להשאיר רק את מה שבאמת חייב לקרות.</div>
+   <input name="mit" value="${esc(f.mitId ? '' : f.mit)}" autocomplete="off" placeholder="או כתוב כאן משהו אחר שחשוב לי">
+   <label>🎉 אילו משימות פאן יהיו לי היום? <span class="sub">אפשר לסמן כמה</span></label>
+   ${chkList('funSel', f.funIds)}
+   <input name="fun" value="${esc(f.funId ? '' : f.fun)}" autocomplete="off" placeholder="או כתוב כאן משהו שמשמח אותי">
    <div class="two">
     <div><label>🎁 תנאי לתגמול</label><select name="rewardRule">${REWARD_RULES.map(([v, l]) => '<option value="' + v + '" ' + ((raw.rewardRule || '') === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select></div>
     ${hxOn() ? '' : `<div><label>🔋 אנרגיה</label><select name="energy"><option value="">בחר מצב...</option>${ENERGY_MODES.map(([v, l]) => '<option value="' + v + '" ' + (f.energy === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select></div>`}
@@ -1323,13 +1388,11 @@ function focusSheet(d) { // the morning sheet: one dropdown per choice, so it st
    <div class="actions"><button type="button" class="btn ghost" data-act="focusLater">אין צורך</button><button class="btn">שמור</button></div>
   </form>`);
   const form = $('#f');
-  form.mitSel.addEventListener('change', () => { const o = form.mitSel.value === '__other'; form.mit.hidden = !o; if (o) form.mit.focus(); });
-  form.funSel.addEventListener('change', () => { const o = form.funSel.value === '__other'; form.fun.hidden = !o; if (o) form.fun.focus(); });
+  const mh = () => { $('#mitHint').hidden = form.querySelectorAll('input[name=mitSel]:checked').length <= 3; };
+  form.querySelectorAll('input[name=mitSel]').forEach(c => c.addEventListener('change', mh)); mh();
   form.onsubmit = e => {
-    e.preventDefault(); const fd = new FormData(form), sel = fd.get('mitSel') || '';
-    const mitId = sel && sel !== '__other' ? sel : '', mit = sel === '__other' ? fd.get('mit').trim() : '';
-    const fs_ = fd.get('funSel') || '', funId = fs_ && fs_ !== '__other' ? fs_ : '', funTxt = fs_ === '__other' ? (fd.get('fun') || '').trim() : '';
-    const patch = { mit, mitId, fun: funTxt, funId, rewardRule: fd.get('rewardRule') || '' };
+    e.preventDefault(); const fd = new FormData(form), mitIds = fd.getAll('mitSel'), funIds = fd.getAll('funSel');
+    const patch = { mit: mitIds.length ? '' : (fd.get('mit') || '').trim(), mitId: mitIds[0] || '', mitIds, fun: funIds.length ? '' : (fd.get('fun') || '').trim(), funId: funIds[0] || '', funIds, rewardRule: fd.get('rewardRule') || '' };
     if (fd.has('energy')) { patch.energy = fd.get('energy') || ''; patch.energyAt = new Date().toISOString(); }
     Object.assign(fo(d), patch);
     Morning.active = false; Store.save(); closeSheet(); render();
@@ -1392,7 +1455,7 @@ function upCard(t, showDate) {
     <div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${titleP(t)}</div>
     <div class="meta">${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${v}${showDate && t.date ? `<span style="color:var(--danger)">${shortDate(t.date)}</span>` : ''}${subToggle(t)}</div></div></div>${subs}</div>`;
 }
-const upCol = (drop, head, count, body, extra = '') => `<section class="ucol" data-drop="${drop}"><div class="uhead"><b>${head}</b><span class="sub">${count}</span>${extra}</div>${body}</section>`;
+const upCol = (drop, head, count, body, extra = '') => `<section class="ucol${count === 0 ? ' emp' : ''}" data-drop="${drop}"><div class="uhead"><b>${head}</b><span class="sub">${count}</span>${extra}</div>${body}</section>`;
 
 const filterOk = t => (!state.fQuad || (state.fQuad === 'none' ? !effQuad(t) : effQuad(t) === state.fQuad)) && (!state.fWant || (t.diff || 3) <= state.fWant);
 const filterBar = () => '<details class="fdet" ' + (state.fQuad || state.fWant ? 'open' : '') + '><summary>🧭 סינון לפי עדיפות' + (state.fQuad || state.fWant ? ' · פעיל' : '') + '</summary>'
@@ -1962,8 +2025,7 @@ const views = {
     }
     return `<div class="top"><h1>בקרוב</h1><div class="sw">${['week', 'three', 'day'].includes(mode) ? '' : monthSel}${featOn('upPrint') ? '<button class="iconbtn" data-act="printWeek">🖨 שבוע</button>' : ''}</div></div>
       <div class="seg"><button class="segtoday" data-act="upToday">היום</button>${[['day', 'יום'], ['three', '3 ימים'], ['week', 'שבוע'], ...(featOn('viewMonth') ? [['month', 'חודש']] : []), ...(featOn('viewAll') ? [['days', 'כל הימים']] : [])].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-act="upMode" data-m="${k}">${l}</button>`).join('')}</div>
-      ${undatedBanner()}
-      ${noProjectBanner()}
+      <div class="upbanners">${undatedBanner()}${noProjectBanner()}</div>
       ${featOn('upFilter') ? filterBar() : ''}
       ${mode === 'month' ? '' : '<div class="opt" style="margin:6px 0"><button data-act="upJump" data-c="none">📥 ללא תאריך (' + D().tasks.filter(t => !t.date && !t.done && filterOk(t)).length + ')</button></div>'}
       ${nav}${body}
@@ -2092,6 +2154,7 @@ const views = {
   know() {
     const n = D().knowledge.length;
     return `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">${n ? n + ' פריטים שמורים' : 'כל מה שחשוב לי, במקום אחד'}</div><h1>המוח השני</h1></div><button class="tdy-acct wide kadd" data-act="knowAdd">＋ שמור</button></header>
+      <div class="tdy-item" data-act="goTab" data-t="diary"><span class="ico">${lineIcon('📓')}</span><div class="grow"><div class="t">יומן</div><div class="meta">${D().diary.length ? (D().diary.length === 1 ? 'יום אחד ביומן' : D().diary.length + ' ימים ביומן') : 'כתיבה חופשית, יום אחרי יום'}</div></div>${chev('l')}</div>
       ${featOn('lists') ? '<div class="tdy-item" data-act="goTab" data-t="lists"><span class="ico">' + lineIcon('📝') + '</span><div class="grow"><div class="t">רשימות</div><div class="meta">' + D().lists.length + ' רשימות</div></div>' + chev('l') + '</div>' : ''}
       <input id="kq" type="search" placeholder="חפש בכל מה ששמרת" value="${esc(state.kq || '')}" autocomplete="off" style="margin-bottom:6px">
       <div id="kres">${kList()}</div></div>`;
@@ -2111,6 +2174,11 @@ const views = {
       ${featOn('goals') ? item0('goals', '🎯', 'יעדים ותגמולים', activeG + ' יעדים פעילים') : ''}
       ${featOn('cheer') ? '' : item0('cheer', '💪', 'עידוד', 'משפטים שמחזקים')}
       <div class="sub" style="margin-top:14px;text-align:center">פספוס אחד הוא לא סיבה לעצור. ממשיכים מהצעד הבא.</div></div>`;
+  },
+  diary() {
+    const L = [...D().diary].sort((a, b) => a.date < b.date ? 1 : -1);
+    return '<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">' + (L.length ? (L.length === 1 ? 'יום אחד ביומן' : L.length + ' ימים ביומן') : 'מקום לכתוב בו בחופשיות') + '</div><h1>יומן</h1></div><button class="tdy-acct wide kadd" data-act="diaryNew">＋ כתוב</button></header>'
+      + (L.map(p => '<div class="tdy-cap tdy-next">' + (p.date === TODAY() ? 'היום · ' : '') + longDate(p.date) + '</div><div class="card diarycard" data-act="diaryEdit" data-d="' + p.date + '"><div style="white-space:pre-wrap">' + esc(p.text) + '</div></div>').join('') || '<div class="empty">עוד אין רישומים. הרישום הראשון יכול להיות שורה אחת.</div>') + '</div>';
   },
   wins() {
     const all = allWins(), total = all.reduce((n, x) => n + x[1].length, 0), T = TODAY();
@@ -2750,7 +2818,14 @@ const A = {
   editTask: e => taskForm(e.id), addTask: () => taskForm(),
   habToTask: e => { const h = D().habits.find(x => x.id === e.id); taskForm(undefined, TODAY(), '', { title: h.task || h.title, energy: h.energy || 3, mins: h.mins || 15, visionId: h.visionId || '', repeat: 'd1' }); },
   focusEdit: () => focusSheet(state.date),
-  morningSkipAll: () => { const f = fo(TODAY()); f.breathAsked = true; f.visualAsked = true; f.reviewAsked = true; f.askedAt = new Date().toISOString(); Morning.active = false; Store.save(); closeSheet(); },
+  morningSkipAll: () => { const f = fo(TODAY()); f.breathAsked = true; f.visualAsked = true; f.reviewAsked = true; f.askedAt = new Date().toISOString(); f.writeAsked = f.askedAt; Morning.active = false; Store.save(); closeSheet(); },
+  writeType: () => diaryWriter(true), writePaper: () => paperOpen(), writeBack: () => writeSheet(),
+  paperDone: () => { paperClose(); writeSheet('photo'); },
+  writePhoto: () => $('#wImg').click(), writeNext: () => writeFinish(),
+  diaryNew: () => diaryWriter(false), diaryCancel: () => { const o = document.getElementById('writeDim'); const m = o && o.dataset.morning; paperClose(); if (m) writeSheet(); },
+  diarySave: () => diaryDone(false), diaryTasks: () => diaryDone(true),
+  diaryEdit: e => diaryEditSheet(e.d),
+  diaryDel: e => { if (!confirm('למחוק את היום הזה מהיומן? אי אפשר לשחזר.')) return; D().diary = D().diary.filter(x => x.date !== e.d); Store.save(); closeSheet(); render(); },
   focusLater: () => { focusSnooze = true; Morning.active = false; closeSheet(); },
   demoReset: () => { if (confirm('לאפס את הדמו לנתונים ההתחלתיים?')) { seedDemo(); render(); } },
   editHabit: e => habitForm(e.id), addHabit: () => habitForm(),

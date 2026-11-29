@@ -588,3 +588,39 @@ label{font-size:14px;margin:16px 2px 6px}
 #run.mini.live .miniinfo .sub::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7CFFB2;margin-inline-end:6px;animation:runpulse 1.2s infinite}
 @keyframes runpulse{50%{opacity:.25;transform:scale(.7)}}
 .tdy-go.live{background:#17829f;font-variant-numeric:tabular-nums}
+
+/* morning: pick several actions */
+.pickbox{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);margin:6px 0 8px}
+.pickrow{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0;color:var(--ink);font-size:15px;border-bottom:1px solid var(--line);cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow input{width:20px;height:20px;flex:none;margin:0}
+/* morning: dark, quiet screen while writing in the notebook (no time limit) */
+#writeDim{position:fixed;inset:0;z-index:60;background:#070d12;color:#9fb4c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:24px;animation:wdin .8s ease}
+@keyframes wdin{from{opacity:0}to{opacity:1}}
+#writeDim .wdbreath{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#2b5568 0%,#16303c 60%,transparent 70%);animation:wdb 10s ease-in-out infinite}
+@keyframes wdb{0%,100%{transform:scale(.7);opacity:.5}40%{transform:scale(1.15);opacity:1}}
+#writeDim .wdtxt{font-size:20px;text-align:center;transition:opacity .6s;min-height:30px}
+#writeDim .wdend{position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));background:transparent;border:1px solid #2a4150;color:#7f97a6;border-radius:999px;padding:12px 26px;font-size:16px}
+#writeDim.typing{justify-content:flex-start;align-items:stretch;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom))}
+#writeDim textarea{flex:1;width:100%;background:transparent;border:0;outline:0;color:#c7d6e0;font-size:20px;line-height:1.7;resize:none;caret-color:#7fb4cc}
+#writeDim textarea::placeholder{color:#4d6272}
+#writeDim .wdbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#writeDim.typing .wdend{position:static}
+#writeDim .wdend.on{background:#1d3a4a;color:#cfe3ee;border-color:#2f5368}
+.diarycard{cursor:pointer;line-height:1.6}
+
+/* Upcoming on desktop: fixed column width, centered board, the undated pool as a side panel */
+.upbanners{display:flex;gap:10px;flex-wrap:wrap}
+.upbanners .pmassign{flex:1 1 300px;margin:0 0 10px;padding:10px 14px}
+@media (min-width:900px){
+  body.wide #app{max-width:1180px;margin-inline:auto}
+  .uboard{margin-inline:0;padding-inline:0;gap:14px}
+  .uboard .ucol,.uboard.three .ucol{flex:0 0 310px}
+  .uboard.week .ucol{flex:0 0 200px}
+  .uboard .ucol.emp{flex-basis:210px;opacity:.85}
+  .uboard.day{display:block}
+  .uboard.day .ucol{max-width:560px;margin-inline:auto}
+  .uboard .ucol[data-drop="none"]{position:sticky;inset-inline-start:0;z-index:2;flex:0 0 290px;align-self:flex-start;max-height:calc(100vh - 230px);overflow-y:auto;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:8px}
+  .upbanners .pmassign .sub{display:none}
+  .upbanners .pmassign{padding:8px 14px}
+}
