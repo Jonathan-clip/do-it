@@ -624,3 +624,12 @@ label{font-size:14px;margin:16px 2px 6px}
   .upbanners .pmassign .sub{display:none}
   .upbanners .pmassign{padding:8px 14px}
 }
+
+html[data-design="spatial"] .tdy-acct.kadd{background:var(--brand);color:var(--brand-ink)!important;border-color:var(--brand)}
+
+/* upcoming: compact range control and one slim organise strip */
+body.wide #view .seg{max-width:420px}
+html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
+.seg button.on{color:var(--ink)}
+.uporg{margin:0 0 10px;padding:8px 14px;max-width:520px}
+.uporg .btn{padding:8px 16px}

@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-11-29.3-up-width'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-01.1-up-org'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -366,7 +366,7 @@ function tasksBlock(d, ts) {
   const open = ts.filter(t => !t.done), f = focusOn(d);
   const rows = list => list.map(t => taskRow(t)).join('');
   if (!ts.length) return d === TODAY() ? '' : '<div class="empty">אין פעולות ליום הזה</div>';
-  if (state.showAll) return rows(open) + (open.length > 3 ? '<button class="btn ghost more3" data-act="toggleShowAll">הצג רק שלוש</button>' : '') + (ts.some(t => t.ord !== undefined) ? '<button class="lnk" data-act="resetOrder">↺ חזרה לסדר אוטומטי</button>' : '');
+  if (state.showAll || state.mode === 'plan') return rows(open) + (state.mode !== 'plan' && open.length > 3 ? '<button class="btn ghost more3" data-act="toggleShowAll">הצג רק שלוש</button>' : '') + (ts.some(t => t.ord !== undefined) ? '<button class="lnk" data-act="resetOrder">↺ חזרה לסדר אוטומטי</button>' : '');
   const anch = open.filter(t => t.start), rest = open.filter(t => !t.start);
   const manual = ts.some(t => t.ord !== undefined), first = rest.filter(t => f.mitIds.includes(t.id)), pk = (manual ? rest : [...first, ...rest.filter(t => !f.mitIds.includes(t.id))]).slice(0, f.energy === 'flood' ? 1 : 3), pick = [...anch, ...pk];
   const hidden = open.length - pick.length;
@@ -1062,7 +1062,7 @@ function doView() { // the day screen: one focus, one quiet list, no clutter
 }
 function chooseOther() { // pick another action to do now (the user decides, the order is only a hint)
   $('#toast').hidden = true; const cur = currentAction(), list = tasksOn(TODAY()).filter(t => !t.done && (!cur || t.id !== cur.id)).slice(0, 6);
-  sheet('<h1>בחר פעולה אחרת</h1>' + (list.length ? '<div class="grid2" style="grid-template-columns:1fr">' + list.map(t => '<button class="btn ghost" data-act="pickNow" data-id="' + t.id + '">◀ ' + esc(t.title) + '</button>').join('') + '</div>' : '<p class="sub">אין עוד פעולות פתוחות להיום. אפשר להוסיף מהמאגר במצב תכנון.</p>') + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
+  sheet('<h1>בחר פעולה אחרת</h1>' + (list.length ? '<div class="grid2" style="grid-template-columns:1fr">' + list.map(t => '<button class="btn ghost" data-act="pickNow" data-id="' + t.id + '">◀ ' + esc(t.title) + '</button>').join('') + '</div>' : '<p class="sub">אין עוד פעולות פתוחות להיום. אפשר להוסיף מהמאגר במצב תכנון.</p>') + '<button class="btn" style="width:100%;margin-top:10px" data-act="addTask">＋ הוסף פעולה חדשה</button><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
 }
 function returnToast() { // after a break: remind what I was doing, back to it with one tap
   if (notifyLevel() === 'quiet') return;
@@ -1848,6 +1848,14 @@ function suggestProject(t) { // a suggestion only: shared words between the acti
   openProjects().forEach(p => { const pw = words(p.title + ' ' + (p.outcome || '')); const sc = tw.filter(w => pw.some(q => q.includes(w) || w.includes(q))).length; if (sc > score) { score = sc; best = p.id; } });
   return best;
 }
+const upOrgBanner = () => { const a = undated().length, b = noProject().length, n = a + b; return n ? '<div class="card pmassign uporg"><div class="grow"><b>🗂 ' + (n === 1 ? 'פעולה אחת מחכה לסידור' : n + ' פעולות מחכות לסידור') + '</b></div><button class="btn" data-act="upOrg">ארגון</button></div>' : ''; };
+function upOrgSheet() {
+  const a = undated().length, b = noProject().length;
+  sheet('<h1>🗂 ארגון</h1><div class="sub" style="margin-bottom:8px">אני מציע, ואתה מאשר. שום דבר לא ישתנה עד שתלחץ "החל"</div>'
+    + (a ? '<button class="btn" style="width:100%;margin-bottom:8px" data-act="undatedAssign">📅 תזמון מהיר · ' + a + ' בלי תאריך</button>' : '')
+    + (b ? '<button class="btn" style="width:100%;margin-bottom:8px" data-act="projAssignAll">📁 שיוך מהיר · ' + b + ' בלי פרויקט</button>' : '')
+    + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
+}
 const noProjectBanner = () => { const n = noProject().length; return n ? '<div class="card pmassign"><div class="grow"><b>' + (n === 1 ? 'פעולה אחת בלי פרויקט' : n + ' פעולות בלי פרויקט') + '</b><div class="sub">שייך אותן כדי שיתקדמו בפרויקטים הנכונים. אני מציע, ואתה מאשר</div></div><button class="btn" data-act="projAssignAll">שיוך מהיר</button></div>' : ''; };
 function noProjectSheet() {
   const L = noProject();
@@ -2025,7 +2033,7 @@ const views = {
     }
     return `<div class="top"><h1>בקרוב</h1><div class="sw">${['week', 'three', 'day'].includes(mode) ? '' : monthSel}${featOn('upPrint') ? '<button class="iconbtn" data-act="printWeek">🖨 שבוע</button>' : ''}</div></div>
       <div class="seg"><button class="segtoday" data-act="upToday">היום</button>${[['day', 'יום'], ['three', '3 ימים'], ['week', 'שבוע'], ...(featOn('viewMonth') ? [['month', 'חודש']] : []), ...(featOn('viewAll') ? [['days', 'כל הימים']] : [])].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-act="upMode" data-m="${k}">${l}</button>`).join('')}</div>
-      <div class="upbanners">${undatedBanner()}${noProjectBanner()}</div>
+      ${upOrgBanner()}
       ${featOn('upFilter') ? filterBar() : ''}
       ${mode === 'month' ? '' : '<div class="opt" style="margin:6px 0"><button data-act="upJump" data-c="none">📥 ללא תאריך (' + D().tasks.filter(t => !t.date && !t.done && filterOk(t)).length + ')</button></div>'}
       ${nav}${body}
@@ -2839,6 +2847,7 @@ const A = {
   rescheduleOverdue: () => { const o = overdue(); if (o.length && confirm(`להעביר ${o.length} פעולות באיחור להיום?`)) { o.forEach(t => { t.date = TODAY(); }); Store.save(); render(); } },
   upMore: () => { state.upDays += 14; render(); },
   toggleSubs: e => { const t = findTask(e.id); t.collapsed = !t.collapsed; Store.save(); render(); },
+  upOrg: () => upOrgSheet(),
   upMode: e => { state.upMode = e.m; if (e.m === 'week') state.upWeek = TODAY(); if (e.m === 'day') state.upDay = TODAY(); render(); },
   upPick: e => { state.upSel = e.date; render(); },
   upNav: e => {
