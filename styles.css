@@ -633,3 +633,5 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 .seg button.on{color:var(--ink)}
 .uporg{margin:0 0 10px;padding:8px 14px;max-width:520px}
 .uporg .btn{padding:8px 16px}
+.uporg{width:fit-content;max-width:100%;gap:14px}
+.uporg .grow{flex:0 1 auto}
