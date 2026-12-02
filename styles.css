@@ -635,3 +635,6 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 .uporg .btn{padding:8px 16px}
 .uporg{width:fit-content;max-width:100%;gap:14px}
 .uporg .grow{flex:0 1 auto}
+
+.ucard.up-before{box-shadow:0 -3px 0 0 var(--brand)}
+.ucard.up-after{box-shadow:0 3px 0 0 var(--brand)}

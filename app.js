@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-01.2-up-narrow'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-03.1-up-order'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -824,7 +824,7 @@ function askMorning() {
   Morning.active = false;
 }
 /* ---------- One "+" button: the add action of the current screen, or capturing a thought ---------- */
-const FAB_L = { addTask: 'משימה חדשה', addHabit: 'הרגל חדש', addVision: 'פריט חזון חדש', addGoal: 'יעד חדש', addList: 'רשימה חדשה' };
+const FAB_L = { addTask: 'פעולה חדשה', addHabit: 'הרגל חדש', addVision: 'פריט חזון חדש', addGoal: 'יעד חדש', addList: 'רשימה חדשה' };
 const fabClose = () => { const m = $('#fabmenu'); if (m) m.hidden = true; };
 document.addEventListener('click', e => { if (!e.target.closest) return; if (!e.target.closest('#fabmenu') && !e.target.closest('.fab')) fabClose(); });
 /* ---------- Morning breathing: slow breaths, one cycle at a time (default 5 minutes) ---------- */
@@ -994,8 +994,8 @@ const itemChips = x => quadChip({ quad: x.quad }) + (x.diff ? '<span class="chip
 const itemOf = (kind, id) => kind === 'job' ? findJob(id) : kind === 'project' ? D().projects.find(p => p.id === id) : findTask(id);
 const DIFF_L = ['קל מאוד', 'קל', 'בינוני', 'קשה', 'קשה מאוד'], diffLabel = k => k ? 'קושי: ' + DIFF_L[k - 1] : '';
 const wantStars = (id, cur, kind) => '<div class="diffpick">' + DIFF_L.map((l, i) => '<button type="button" class="' + (i + 1 === cur ? 'on' : '') + '" data-act="setWant" data-id="' + id + '" data-k="' + (kind || '') + '" data-n="' + (i + 1) + '" aria-pressed="' + (i + 1 === cur) + '">' + l + '</button>').join('') + '</div>';
-const prioBox = (kind, x) => '<div class="card">' + (featOn('tasksMatrix') ? '<div class="sub">🧭 עדיפות (דחוף / חשוב)</div>' + quadChips(x.id, x.quad || '', kind) : '') + '<div class="sub" style="margin-top:' + (featOn('tasksMatrix') ? 10 : 0) + 'px">⛰ רמת קושי</div>' + wantStars(x.id, x.diff || 0, kind) + '</div>';
-const prioFields = x => (featOn('tasksMatrix') ? '<label>🧭 עדיפות (מטריצת אייזנהאואר)</label><div id="quadBox">' + quadChips('', x.quad || '', '') + '</div>' : '') + '<input type="hidden" name="quad" value="' + (x.quad || '') + '"><label>⛰ רמת קושי (1 = קל מאוד, 5 = קשה מאוד)</label><div id="diffBox">' + wantStars('', x.diff || 0, '') + '</div><input type="hidden" name="diff" value="' + (x.diff || 0) + '">';
+const prioBox = (kind, x) => '<div class="card"><div class="sub">🧭 עדיפות (דחוף / חשוב)</div>' + quadChips(x.id, x.quad || '', kind) + '</div>';
+const prioFields = x => '<label>🧭 עדיפות (דחוף / חשוב)</label><div id="quadBox">' + quadChips('', x.quad || '', '') + '</div><input type="hidden" name="quad" value="' + (x.quad || '') + '"><input type="hidden" name="diff" value="' + (x.diff || 0) + '">';
 const quadChips = (id, cur, kind) => '<div class="opt quadopts">' + QUADS.map(q => '<button type="button" class="' + (cur === q[0] ? 'on' : '') + '" data-act="setQuad" data-id="' + id + '" data-k="' + (kind || '') + '" data-q="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>' + (quadOf(cur) ? '<div class="sub" style="margin-top:6px">' + esc(quadOf(cur)[2]) + '</div>' : '');
 /* ---------- Plan mode / do mode, the next-action suggestion, coming back from a break ---------- */
 const modeSwitch = () => '<div class="opt modesw"><button class="' + (state.mode === 'plan' ? 'on' : '') + '" data-act="setMode" data-m="plan">📋 תכנון</button><button class="' + (state.mode === 'do' ? 'on' : '') + '" data-act="setMode" data-m="do">🎯 ביצוע</button></div>';
@@ -2653,7 +2653,7 @@ function menuSheet(id) {
    <div class="meta" style="margin-bottom:10px">${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${t.date ? `<span>${longDate(t.date)}</span>` : '<span>ללא תאריך</span>'}${projectChip(t)}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
    ${t.notes ? `<p class="sub" style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
    ${(t.subs || []).length ? `<div class="sub" style="margin:8px 0 4px">☰ תתי-פעולות (${subProg(t)})</div><div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow">${esc(x.title)}</div></div>`).join('')}</div>` : ''}
-   ${t.done ? '' : (featOn('tasksMatrix') ? '<div class="sub" style="margin:8px 0 4px">🧭 עדיפות</div>' + quadChips(t.id, t.quad || '', '') : '') + '<div class="sub" style="margin:8px 0 2px">⛰ רמת קושי</div>' + wantStars(t.id, t.diff || 0, '')}
+   ${t.done ? '' : '<div class="sub" style="margin:8px 0 4px">🧭 עדיפות (דחוף / חשוב)</div>' + quadChips(t.id, t.quad || '', '')}
    <div class="grid2">
      ${t.done ? '' : `<button class="btn" data-act="runStart" data-id="${t.id}">◀ התחל עכשיו</button>`}
      <button class="btn ghost" data-act="menuDone" data-id="${t.id}">${t.done ? '↺ בטל ביצוע' : '✓ בוצע'}</button>
@@ -3092,11 +3092,11 @@ const A = {
     toast('<span>↩ הוחזרה לכל הפעולות</span><button class="btn ghost" data-act="undoPool" data-id="' + t.id + '" data-d="' + (prev || '') + '">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>', 6000);
   },
   undoPool: e => { const t = findTask(e.id); if (t) { t.date = e.d || null; t.parked = false; Store.save(); } $('#toast').hidden = true; render(); },
-  nowMenu: e => { const t = findTask(e.id); if (!t) return; const it = (w, ic, l, cls) => `<button class="nmitem ${cls || ''}" data-act="nmDo" data-w="${w}" data-id="${t.id}"><span class="nmic">${ic}</span>${l}</button>`; sheet(`<h1>${esc(t.title)}</h1><div class="nmlist">${it('askMove', '←', 'להעביר לתאריך אחר')}${it('chooseOther', '🔁', 'לבחור פעולה אחרת')}${it('runBreak', '☕', 'אני צריך הפסקה')}${it('askCancel', '🗑', 'לבטל את המשימה', 'danger')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); },
+  nowMenu: e => { const t = findTask(e.id); if (!t) return; const it = (w, ic, l, cls) => `<button class="nmitem ${cls || ''}" data-act="nmDo" data-w="${w}" data-id="${t.id}"><span class="nmic">${ic}</span>${l}</button>`; sheet(`<h1>${esc(t.title)}</h1><div class="nmlist">${it('askMove', '←', 'להעביר לתאריך אחר')}${it('chooseOther', '🔁', 'לבחור פעולה אחרת')}${it('runBreak', '☕', 'אני צריך הפסקה')}${it('askCancel', '🗑', 'לבטל את הפעולה', 'danger')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); },
   nmDo: e => { closeSheet(); if (A[e.w]) A[e.w](e); },
   askDone: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>כבר בוצע?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn" data-act="doneYes" data-id="${t.id}">כן, בוצע ✓</button></div>`); },
   doneYes: e => { closeSheet(); const t = findTask(e.id); if (t && !t.done) A.toggleTask(e); },
-  askCancel: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>לבטל את המשימה?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn danger" data-act="cancelTask" data-id="${t.id}">כן, לבטל 🗑</button></div>`); },
+  askCancel: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>לבטל את הפעולה?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn danger" data-act="cancelTask" data-id="${t.id}">כן, לבטל 🗑</button></div>`); },
   askMove: e => { const t = findTask(e.id); if (!t) return; const T = TODAY(); sheet(`<h1>להעביר לתאריך אחר?</h1><div class="sub">${esc(t.title)}</div><div class="opt" style="margin:10px 0">${[['מחר', 1], ['בעוד יומיים', 2], ['בעוד שבוע', 7]].map(([l, n]) => `<button type="button" data-act="skipToday" data-id="${t.id}" data-d="${addDays(T, n)}">${l}</button>`).join('')}</div><label>תאריך אחר</label><input type="date" id="mvDate" min="${addDays(T, 1)}" value="${addDays(T, 1)}"><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn" data-act="moveDate" data-id="${t.id}">העבר</button></div>`); },
   moveDate: e => { const v = ($('#mvDate') || {}).value; if (v) A.skipToday({ id: e.id, d: v }); },
   skipToday: e => { // moves this action to another day (default: tomorrow), with an undo
@@ -3377,7 +3377,7 @@ function rdMove(x, y) {
     return;
   }
   RDrag.el.style.transform = 'translateY(' + (y - RDrag.sy) + 'px)'; rdClear();
-  const rows = [...document.querySelectorAll('#view > .grp[data-tid]')].filter(r => r !== RDrag.el);
+  const rows = [...document.querySelectorAll('#view > .grp[data-tid], #view > .tdy > .grp[data-tid]')].filter(r => r !== RDrag.el);
   if (!rows.length) return;
   RDrag.nest = false;
   const mid = nestRowAt(y, true); if (mid) { mid.classList.add('drop-into'); RDrag.target = mid; RDrag.nest = true; if (y < 90) window.scrollBy(0, -12); else if (y > innerHeight - 110) window.scrollBy(0, 12); return; }
@@ -3402,7 +3402,7 @@ function rdEnd(commit) {
     return;
   }
   if (!target) return;
-  const ids = [...document.querySelectorAll('#view > .grp[data-tid]')].map(r => r.dataset.tid).filter(id => id !== el.dataset.tid);
+  const ids = [...document.querySelectorAll('#view > .grp[data-tid], #view > .tdy > .grp[data-tid]')].map(r => r.dataset.tid).filter(id => id !== el.dataset.tid);
   const at = ids.indexOf(target.dataset.tid) + (before ? 0 : 1); ids.splice(at, 0, el.dataset.tid);
   const d = state.date, rest = tasksOn(d).map(t => t.id).filter(id => !ids.includes(id));
   [...ids, ...rest].forEach((id, i) => { const t = findTask(id); if (t) t.ord = i; });
@@ -3410,7 +3410,7 @@ function rdEnd(commit) {
 }
 document.addEventListener('pointerdown', e => {
   if (!DRAG_TABS.includes(state.tab) || e.target.closest('button,input,textarea,select,summary,a,details')) return;
-  const today = state.tab === 'today', row = e.target.closest(today ? '#view > .grp[data-tid]' : '#view .grp[data-tid]'); if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const today = state.tab === 'today', row = e.target.closest(today ? '#view > .grp[data-tid], #view > .tdy > .grp[data-tid]' : '#view .grp[data-tid]'); if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const t = findTask(row.dataset.tid); if (!today && (!t || t.done)) return; // from the lists only open actions can be scheduled
   if (t) row.dataset.prev = t.date || '';
   Object.assign(RDrag, { el: row, pid: e.pointerId, sx: e.clientX, sy: e.clientY, active: false, target: null, mode: today ? 'reorder' : 'move', zone: '' });
@@ -3444,8 +3444,9 @@ function dragReset() {
   if (Drag.el) Drag.el.classList.remove('dragging');
   if (Drag.over) Drag.over.classList.remove('over');
   document.querySelectorAll('.nest-over').forEach(c => c.classList.remove('nest-over'));
+  document.querySelectorAll('.up-before,.up-after').forEach(c => c.classList.remove('up-before', 'up-after'));
   document.body.classList.remove('dragging-now');
-  Object.assign(Drag, { nest: null, el: null, ghost: null, id: null, active: false, over: null, pid: null });
+  Object.assign(Drag, { ref: null, nest: null, el: null, ghost: null, id: null, active: false, over: null, pid: null });
 }
 function dragStart(x, y) {
   clearTimeout(Drag.timer);
@@ -3466,9 +3467,17 @@ function dragMove(x, y) {
   // the centre band of another open card = turn the dragged action into its sub-action; elsewhere = the column / project / square under the pointer
   document.querySelectorAll('.nest-over').forEach(c => c.classList.remove('nest-over')); Drag.nest = null;
   const oc = under && under.closest('.ucard:not(.mini):not(.ghost)');
-  if (oc && oc !== Drag.el && oc.dataset.task && oc.dataset.task !== Drag.id) { const ot = findTask(oc.dataset.task), b = oc.getBoundingClientRect(), f = (y - b.top) / b.height; if (ot && !ot.done && f > .3 && f < .7) { oc.classList.add('nest-over'); Drag.nest = oc.dataset.task; } }
+  if (oc && oc !== Drag.el && oc.dataset.task && oc.dataset.task !== Drag.id) { const ot = findTask(oc.dataset.task), b = oc.getBoundingClientRect(), f = (y - b.top) / b.height; if (ot && !ot.done && f > .38 && f < .62) { oc.classList.add('nest-over'); Drag.nest = oc.dataset.task; } }
   const col = Drag.nest ? null : under && under.closest('[data-drop]');
   if (Drag.over !== col) { if (Drag.over) Drag.over.classList.remove('over'); Drag.over = col; if (col) col.classList.add('over'); }
+  // a spot inside a day: show where the action will land (above / below the card nearest the pointer)
+  document.querySelectorAll('.up-before,.up-after').forEach(c => c.classList.remove('up-before', 'up-after')); Drag.ref = null;
+  if (col && /^[0-9]{4}-/.test(col.dataset.drop || '')) {
+    const cs = [...col.querySelectorAll('.ucard[data-task]:not(.mini):not(.ghost)')].filter(c => c !== Drag.el);
+    let ref = cs.find(c => y < c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2), before = true;
+    if (!ref && cs.length) { ref = cs[cs.length - 1]; before = false; }
+    if (ref) { ref.classList.add(before ? 'up-before' : 'up-after'); Drag.ref = ref; Drag.before = before; }
+  }
 }
 function dragLoop() { // auto-scroll the board sideways (works the same in RTL) and the page vertically near the edges
   if (!Drag.active) return;
@@ -3482,7 +3491,7 @@ function dragLoop() { // auto-scroll the board sideways (works the same in RTL) 
   Drag.raf = requestAnimationFrame(dragLoop);
 }
 function dragEnd(drop) {
-  const was = Drag.active, id = Drag.id, col = Drag.over, nest = Drag.nest;
+  const was = Drag.active, id = Drag.id, col = Drag.over, nest = Drag.nest, ref = Drag.ref, before = Drag.before;
   dragReset();
   if (!was) return;
   Drag.suppressClick = true; setTimeout(() => { Drag.suppressClick = false; }, 60);
@@ -3492,8 +3501,14 @@ function dragEnd(drop) {
   if (!t || ['overdue', 'later', 'done'].includes(target)) return; // columns you cannot drop into
   if (target.startsWith('p:')) { const pid = target.slice(2) === 'none' ? '' : target.slice(2); if ((t.projectId || '') !== pid) { const j = t.jobId && findJob(t.jobId); t.projectId = pid; if (j && j.projectId !== pid) t.jobId = ''; Store.save(); render(); toast('<span>📁 ' + (pid ? 'שויכה לפרויקט: <b>' + esc((D().projects.find(p => p.id === pid) || {}).title || '') + '</b>' : 'הוצאה מהפרויקט') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); } return; } // projects board: drop on a project to assign the action
   if (target.startsWith('q:')) { const q = target.slice(2) === 'none' ? '' : target.slice(2); if ((t.quad || '') !== q) { t.quad = q; t.priority = q ? quadPri[q] : 0; Store.save(); render(); } return; } // the priority matrix: drop on a square to set urgent / important
-  const nd = target === 'none' ? null : target;
-  if (t.date !== nd) { deferTo(t, nd); Store.save(); render(); nudgeAny([t.id]); }
+  const nd = target === 'none' ? null : target, moved = t.date !== nd;
+  if (moved) deferTo(t, nd);
+  if (nd && (ref || moved)) { // keep the order I chose inside the day
+    const ids = [...col.querySelectorAll('.ucard[data-task]:not(.mini):not(.ghost)')].map(c => c.dataset.task).filter(x => x !== id);
+    const at = ref ? ids.indexOf(ref.dataset.task) + (before ? 0 : 1) : ids.length; ids.splice(at < 0 ? ids.length : at, 0, id);
+    [...ids, ...tasksOn(nd).map(x => x.id).filter(x => !ids.includes(x))].forEach((x, i) => { const k = findTask(x); if (k) k.ord = i; });
+  }
+  if (moved || ref) { Store.save(); render(); if (moved) nudgeAny([t.id]); }
 }
 document.addEventListener('pointerdown', e => {
   const card = e.target.closest('.ucard');
