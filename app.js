@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-03.1-up-order'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-03.2-quad-quick'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1848,13 +1848,21 @@ function suggestProject(t) { // a suggestion only: shared words between the acti
   openProjects().forEach(p => { const pw = words(p.title + ' ' + (p.outcome || '')); const sc = tw.filter(w => pw.some(q => q.includes(w) || w.includes(q))).length; if (sc > score) { score = sc; best = p.id; } });
   return best;
 }
-const upOrgBanner = () => { const a = undated().length, b = noProject().length, n = a + b; return n ? '<div class="card pmassign uporg"><div class="grow"><b>🗂 ' + (n === 1 ? 'פעולה אחת מחכה לסידור' : n + ' פעולות מחכות לסידור') + '</b></div><button class="btn" data-act="upOrg">ארגון</button></div>' : ''; };
+const noQuad = () => D().tasks.filter(t => !t.done && !effQuad(t));
+const upOrgBanner = () => { const a = undated().length, b = noProject().length, c = noQuad().length, n = a + b + c; return n ? '<div class="card pmassign uporg"><div class="grow"><b>🗂 ' + (n === 1 ? 'פעולה אחת מחכה לסידור' : n + ' פעולות מחכות לסידור') + '</b></div><button class="btn" data-act="upOrg">ארגון</button></div>' : ''; };
 function upOrgSheet() {
-  const a = undated().length, b = noProject().length;
+  const a = undated().length, b = noProject().length, c = noQuad().length;
   sheet('<h1>🗂 ארגון</h1><div class="sub" style="margin-bottom:8px">אני מציע, ואתה מאשר. שום דבר לא ישתנה עד שתלחץ "החל"</div>'
     + (a ? '<button class="btn" style="width:100%;margin-bottom:8px" data-act="undatedAssign">📅 תזמון מהיר · ' + a + ' בלי תאריך</button>' : '')
     + (b ? '<button class="btn" style="width:100%;margin-bottom:8px" data-act="projAssignAll">📁 שיוך מהיר · ' + b + ' בלי פרויקט</button>' : '')
+    + (c ? '<button class="btn" style="width:100%;margin-bottom:8px" data-act="quadAssign">🧭 דחוף / חשוב · ' + c + ' בלי סיווג</button>' : '')
     + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
+}
+function quadSheet() {
+  const L = noQuad();
+  sheet('<h1>🧭 דחוף / חשוב</h1><div class="sub" style="margin-bottom:8px">סמן לכל פעולה איפה היא עומדת. מה שלא תסמן יישאר בלי סיווג. שום דבר לא ישתנה עד שתלחץ "החל"</div>'
+    + L.map(t => '<div class="card"><b>' + esc(t.title) + '</b><select data-nqs="' + t.id + '" style="margin-top:8px"><option value="">— בלי סיווג —</option>' + QUADS.map(q => '<option value="' + q[0] + '">' + q[1] + '</option>').join('') + '</select></div>').join('')
+    + '<div class="actions"><button class="btn ghost" data-act="close">ביטול</button><button class="btn" data-act="quadApply">החל</button></div>');
 }
 const noProjectBanner = () => { const n = noProject().length; return n ? '<div class="card pmassign"><div class="grow"><b>' + (n === 1 ? 'פעולה אחת בלי פרויקט' : n + ' פעולות בלי פרויקט') + '</b><div class="sub">שייך אותן כדי שיתקדמו בפרויקטים הנכונים. אני מציע, ואתה מאשר</div></div><button class="btn" data-act="projAssignAll">שיוך מהיר</button></div>' : ''; };
 function noProjectSheet() {
@@ -2846,7 +2854,8 @@ const A = {
   rescheduleOverdue: () => { const o = overdue(); if (o.length && confirm(`להעביר ${o.length} פעולות באיחור להיום?`)) { o.forEach(t => { t.date = TODAY(); }); Store.save(); render(); } },
   upMore: () => { state.upDays += 14; render(); },
   toggleSubs: e => { const t = findTask(e.id); t.collapsed = !t.collapsed; Store.save(); render(); },
-  upOrg: () => upOrgSheet(),
+  upOrg: () => upOrgSheet(), quadAssign: () => quadSheet(),
+  quadApply: () => { let n = 0; document.querySelectorAll('#sheet [data-nqs]').forEach(sel => { const t = findTask(sel.dataset.nqs); if (t && sel.value) { t.quad = sel.value; t.priority = quadPri[sel.value]; n++; } }); Store.save(); closeSheet(); render(); toast('<span>' + (n ? '🧭 סווגו ' + n + ' פעולות' : 'לא סומן כלום') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
   upMode: e => { state.upMode = e.m; if (e.m === 'week') state.upWeek = TODAY(); if (e.m === 'day') state.upDay = TODAY(); render(); },
   upPick: e => { state.upSel = e.date; render(); },
   upNav: e => {
