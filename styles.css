@@ -662,3 +662,8 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
   .uboard.three .ucol,.uboard.three .ucol.emp{flex:1 1 0;min-width:0}
   .uboard.three .ucol[data-drop="none"]{flex:0 0 270px}
 }
+
+/* "all actions": sort row and urgent / important group headings */
+.tsort{align-items:center;margin:8px 0 2px}
+.qhead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:16px}
+.qhead .lnk{margin-inline-start:auto}

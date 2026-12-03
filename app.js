@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-04.1-upcoming-pool'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-04.2-sort-and-nav'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1427,7 +1427,7 @@ function taskRow(t, showDate) {
     <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}">${t.done ? '✓' : ''}</button>
     <div class="grow" data-act="taskMenu" data-id="${t.id}">
       <div class="t">${hxMark(t)}${titleP(t)}</div>
-      <div class="meta">${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${t.diff ? '<span class="chip" title="רמת קושי">' + diffLabel(t.diff) + '</span>' : ''}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
+      <div class="meta">${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
     </div>${t.done ? '' : `<button class="playbtn" data-act="runStart" data-id="${t.id}" aria-label="התחל עכשיו">◀</button>`}</div>${subsHtml}</div>`;
 }
 function habitRow(h, d) {
@@ -2062,12 +2062,17 @@ const views = {
     if (f === 'nodate') list = list.filter(t => !t.date && !t.done);
     if (f === 'brainless') list = list.filter(t => t.brainless && !t.done);
     list.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || b.priority - a.priority);
+    const byQ = D().assist.taskSort === 'quad'; // list order: by date, or grouped by urgent / important
+    const rows = a => a.map(t => taskRow(t, true)).join('');
+    const grouped = () => QUADS.map(q => [q[0], q[1]]).concat([['', '📥 עוד לא סווגו']]).map(([k, l]) => { const a = list.filter(t => effQuad(t) === k); return a.length ? '<div class="qhead"><b>' + l + '</b><span class="sub">' + a.length + '</span>' + (!k && noQuad().length ? '<button class="lnk" data-act="quadAssign">סיווג מהיר</button>' : '') + '</div>' + rows(a) : ''; }).join('');
+    const sortRow = '<div class="opt tsort"><span class="sub">מיון:</span>' + [['date', '📅 תאריך'], ['quad', '🧭 דחוף / חשוב']].map(([k, l]) => '<button class="' + ((k === 'quad') === byQ ? 'on' : '') + '" data-act="taskSort" data-s="' + k + '">' + l + '</button>').join('') + '</div>';
     const F = [['open', 'פתוחות'], ['brainless', '⚡ Brainless'], ['nodate', 'ללא תאריך'], ['all', 'הכל']];
     return `<div class="top"><h1>כל הפעולות</h1><div class="sw">${featOn('dayextras') ? '<button class="iconbtn" data-act="addBulk">📋 הזנה מרוכזת</button><button class="iconbtn" data-act="printSel">🖨 נבחרות</button>' : ''}</div></div>
       ${allSeg()}<div class="seg">${F.map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
       ${featOn('taskFilters') ? filterBar() : ''}
+      ${sortRow}
       <div class="sub" style="margin:6px 0">${list.length} פעולות. הלוח עם הגרירה נמצא בטאב "בקרוב".</div>
-      ${list.map(t => taskRow(t, true)).join('') || '<div class="empty">אין פעולות שמתאימות לסינון</div>'}
+      ${(byQ ? grouped() : rows(list)) || '<div class="empty">אין פעולות שמתאימות לסינון</div>'}
       <button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>`;
   },
   habits() {
@@ -3298,6 +3303,7 @@ const A = {
   goToday: () => { state.date = TODAY(); render(); },
   filter: e => { state.taskFilter = e.f; render(); },
   allMode: e => { state.allMode = e.m; render(); },
+  taskSort: e => { D().assist.taskSort = e.s; Store.save(); render(); },
   filterQuad: e => { state.fQuad = state.fQuad === e.q ? '' : e.q; render(); },
   filterWant: e => { state.fWant = state.fWant === +e.n ? 0 : +e.n; render(); },
   filterReset: () => { state.fQuad = ''; state.fWant = 0; render(); },

@@ -347,3 +347,10 @@ body.miniRun #edock{bottom:calc(220px + env(safe-area-inset-bottom))}
 .hxlink{display:block;margin:14px 2px 6px;color:var(--muted);font-size:14.5px;padding:8px 4px}
 
 html[data-design="spatial"] #run.mini{background:linear-gradient(135deg,var(--brand),#17829f);color:#fff;backdrop-filter:none}
+
+/* bottom menu: docked to the bottom edge, as wide as the cards above it */
+html[data-design="spatial"] #nav{bottom:0;inset-inline:16px;max-width:608px;border-radius:24px 24px 0 0;border-bottom:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+@media (min-width:900px){html[data-design="spatial"] body.wide #nav{max-width:1148px}}
+html[data-design="spatial"]{--dockb:88px}
+html[data-design="spatial"] body.miniRun{--dockb:154px}
+html[data-design="spatial"] #view .qhead b,html[data-design="spatial"] #view .chip.quad{font-variant-emoji:emoji}
