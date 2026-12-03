@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-04.2-sort-and-nav'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-04.3-prio-tab-wide-nav'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -496,7 +496,7 @@ function ownerOpts(sel) { // "belongs to": no project, or a project
   return opt('', 'ללא פרויקט') + D().projects.map(p => opt('p:' + p.id, '📁 ' + esc(p.title))).join('') + '<option value="__new__">＋ פרויקט חדש...</option>';
 }
 const projCard = t => '<div class="ucard mx" data-task="' + t.id + '" data-act="taskMenu" data-id="' + t.id + '"><div class="t">' + esc(t.title) + '</div><div class="meta">' + (t.date ? '<span>' + (t.date === TODAY() ? 'היום' : shortDate(t.date)) + '</span>' : '') + '</div></div>';
-const allSeg = () => '<div class="seg"><button class="' + (state.allMode === 'list' ? 'on' : '') + '" data-act="allMode" data-m="list">📋 רשימה</button><button class="' + (state.allMode === 'projects' ? 'on' : '') + '" data-act="allMode" data-m="projects">📁 לפי פרויקטים</button>' + (featOn('tasksMatrix') ? '<button class="' + (state.allMode === 'matrix' ? 'on' : '') + '" data-act="allMode" data-m="matrix">🧭 לפי עדיפות</button>' : '') + '<button class="' + (state.allMode === 'done' ? 'on' : '') + '" data-act="allMode" data-m="done">✅ בוצע</button></div>';
+const allSeg = () => '<div class="seg allseg"><button class="' + (state.allMode === 'list' ? 'on' : '') + '" data-act="allMode" data-m="list"><span class="ai">📋</span>רשימה</button><button class="' + (state.allMode === 'projects' ? 'on' : '') + '" data-act="allMode" data-m="projects"><span class="ai">📁</span>פרויקטים</button><button class="' + (state.allMode === 'prio' ? 'on' : '') + '" data-act="allMode" data-m="prio"><span class="ai">🧭</span>דחוף/חשוב</button>' + (featOn('tasksMatrix') ? '<button class="' + (state.allMode === 'matrix' ? 'on' : '') + '" data-act="allMode" data-m="matrix">▦ מטריצה</button>' : '') + '<button class="' + (state.allMode === 'done' ? 'on' : '') + '" data-act="allMode" data-m="done"><span class="ai">✅</span>בוצע</button></div>';
 function projectsBoard() { // "כל הפעולות" grouped by project: compact rows, drag an action onto a row to assign it
   const open = D().tasks.filter(t => !t.done), cap = 8, po = state.projOpen = state.projOpen || {};
   const isOpen = id => po[id] === undefined ? id === 'none' : po[id];
@@ -1419,6 +1419,15 @@ function nextRepeatDate(t) {
   if (t.repeat[0] === 'm') { const d = parse(base); d.setMonth(d.getMonth() + n); return fmt(d); }
   return addDays(base, t.repeat[0] === 'w' ? 7 * n : n);
 }
+// "all actions" by urgent / important: pick a square to see only it, or see everything grouped in order of work
+function prioView() {
+  const open = D().tasks.filter(t => !t.done), G = QUADS.map(q => [q[0], q[1]]).concat([['none', '📥 עוד לא סווגו']]);
+  const of = k => open.filter(t => (effQuad(t) || 'none') === k).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const pick = state.pq || '';
+  const chips = '<div class="opt prio-f">' + [['', 'הכל', open.length]].concat(G.map(g => [g[0], g[1], of(g[0]).length])).map(([k, l, c]) => '<button class="' + (pick === k ? 'on' : '') + '" data-act="prioPick" data-q="' + k + '">' + l + ' <span class="pc">' + c + '</span></button>').join('') + '</div>';
+  const body = G.filter(g => !pick || g[0] === pick).map(([k, l]) => { const a = of(k); return a.length ? '<div class="qhead"><b>' + l + '</b><span class="sub">' + a.length + '</span>' + (k === 'none' ? '<button class="lnk" data-act="quadAssign">סיווג מהיר</button>' : '') + '</div>' + a.map(t => taskRow(t, true)).join('') : ''; }).join('');
+  return '<div class="top"><h1>כל הפעולות</h1></div>' + allSeg() + chips + (body || '<div class="empty">אין פעולות בקבוצה הזאת</div>') + '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>';
+}
 function taskRow(t, showDate) {
   const v = t.visionId ? visionName(t.visionId) : '';
   // Parent task; its subtasks are nested right under it.
@@ -2055,6 +2064,7 @@ const views = {
     if (state.allMode === 'projects') return projectsBoard();
     if (state.allMode === 'matrix') return views.matrixBody();
     if (state.allMode === 'done') return doneBoard();
+    if (state.allMode === 'prio') return prioView();
     const f = state.taskFilter;
     let list = D().tasks.filter(filterOk);
     if (f === 'open') list = list.filter(t => !t.done);
@@ -2062,17 +2072,12 @@ const views = {
     if (f === 'nodate') list = list.filter(t => !t.date && !t.done);
     if (f === 'brainless') list = list.filter(t => t.brainless && !t.done);
     list.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || b.priority - a.priority);
-    const byQ = D().assist.taskSort === 'quad'; // list order: by date, or grouped by urgent / important
-    const rows = a => a.map(t => taskRow(t, true)).join('');
-    const grouped = () => QUADS.map(q => [q[0], q[1]]).concat([['', '📥 עוד לא סווגו']]).map(([k, l]) => { const a = list.filter(t => effQuad(t) === k); return a.length ? '<div class="qhead"><b>' + l + '</b><span class="sub">' + a.length + '</span>' + (!k && noQuad().length ? '<button class="lnk" data-act="quadAssign">סיווג מהיר</button>' : '') + '</div>' + rows(a) : ''; }).join('');
-    const sortRow = '<div class="opt tsort"><span class="sub">מיון:</span>' + [['date', '📅 תאריך'], ['quad', '🧭 דחוף / חשוב']].map(([k, l]) => '<button class="' + ((k === 'quad') === byQ ? 'on' : '') + '" data-act="taskSort" data-s="' + k + '">' + l + '</button>').join('') + '</div>';
     const F = [['open', 'פתוחות'], ['brainless', '⚡ Brainless'], ['nodate', 'ללא תאריך'], ['all', 'הכל']];
     return `<div class="top"><h1>כל הפעולות</h1><div class="sw">${featOn('dayextras') ? '<button class="iconbtn" data-act="addBulk">📋 הזנה מרוכזת</button><button class="iconbtn" data-act="printSel">🖨 נבחרות</button>' : ''}</div></div>
       ${allSeg()}<div class="seg">${F.map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
       ${featOn('taskFilters') ? filterBar() : ''}
-      ${sortRow}
       <div class="sub" style="margin:6px 0">${list.length} פעולות. הלוח עם הגרירה נמצא בטאב "בקרוב".</div>
-      ${(byQ ? grouped() : rows(list)) || '<div class="empty">אין פעולות שמתאימות לסינון</div>'}
+      ${list.map(t => taskRow(t, true)).join('') || '<div class="empty">אין פעולות שמתאימות לסינון</div>'}
       <button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>`;
   },
   habits() {
@@ -3303,7 +3308,7 @@ const A = {
   goToday: () => { state.date = TODAY(); render(); },
   filter: e => { state.taskFilter = e.f; render(); },
   allMode: e => { state.allMode = e.m; render(); },
-  taskSort: e => { D().assist.taskSort = e.s; Store.save(); render(); },
+  prioPick: e => { state.pq = e.q; render(); },
   filterQuad: e => { state.fQuad = state.fQuad === e.q ? '' : e.q; render(); },
   filterWant: e => { state.fWant = state.fWant === +e.n ? 0 : +e.n; render(); },
   filterReset: () => { state.fQuad = ''; state.fWant = 0; render(); },

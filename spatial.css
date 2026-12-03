@@ -353,4 +353,9 @@ html[data-design="spatial"] #nav{bottom:0;inset-inline:16px;max-width:608px;bord
 @media (min-width:900px){html[data-design="spatial"] body.wide #nav{max-width:1148px}}
 html[data-design="spatial"]{--dockb:88px}
 html[data-design="spatial"] body.miniRun{--dockb:154px}
-html[data-design="spatial"] #view .qhead b,html[data-design="spatial"] #view .chip.quad{font-variant-emoji:emoji}
+html[data-design="spatial"] #view .prio-f button,html[data-design="spatial"] #view .qhead b,html[data-design="spatial"] #view .chip.quad{font-variant-emoji:emoji}
+/* wider screens: full-width bottom menu (must come after the rules above) */
+@media (min-width:600px){
+  html[data-design="spatial"] #nav,html[data-design="spatial"] body.wide #nav{bottom:0;inset-inline:0;max-width:none;margin:0;border-radius:0;border-inline:0;border-bottom:0}
+}
+html[data-design="spatial"] #view .prio-f button .pc{font-variant-emoji:text}
