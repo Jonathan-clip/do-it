@@ -656,3 +656,9 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 .uniqitem{padding:8px 0;border-bottom:1px solid var(--line)}
 .uniqbox form{margin-top:10px}
 .tmhead textarea{min-height:0;height:auto;margin:0;width:auto}
+
+/* desktop "3 days": the pool and the days share the width, so nothing slides under the pool */
+@media (min-width:900px){
+  .uboard.three .ucol,.uboard.three .ucol.emp{flex:1 1 0;min-width:0}
+  .uboard.three .ucol[data-drop="none"]{flex:0 0 270px}
+}
