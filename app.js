@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-03.2-quad-quick'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-03.6-menu-and-unique'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -536,7 +536,8 @@ function energyHelp(v) {
       [b('goTab', '🏆 לכתוב הצלחה קטנה', 'data-t="wins"'), easy ? b('run2', '⏱ שתי דקות על: ' + esc(easy.title), `data-id="${easy.id}"`) : '']]
   }[v];
   if (!M) return;
-  sheet(`<h1>${M[0]}</h1>${M[1].map(x => `<p style="margin:6px 0">• ${x}</p>`).join('')}<div class="grid2" style="grid-template-columns:1fr">${M[2].join('')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`);
+  sheet(`<h1>${M[0]}</h1>${v === 'judge' ? '<div class="remind uniqline">✨ ' + esc(uniqueLine()) + '</div>' + uniqBox() : ''}${M[1].map(x => `<p style="margin:6px 0">• ${x}</p>`).join('')}<div class="grid2" style="grid-template-columns:1fr">${M[2].join('')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`);
+  const uf = $('#uniqForm'); if (uf) uf.onsubmit = ev => { ev.preventDefault(); A.uniqAdd(); };
 }
 /* "I'm a victim": four steps, from questioning the thought to action */
 function victimHelp() {
@@ -1338,12 +1339,16 @@ function asstMemView() {
 /* ---------- Personal reminders: two sentences shown on the daily screen and while working ---------- */
 const REMINDERS = ['להרגיש את הכאב של הצמיחה, לצאת מאזור הנוחות.', 'האדם היחיד שאני רוצה להרשים הוא אני, בהשוואה לעצמי בלבד.', 'אני מזהה שיש בי פחד להישאר מאחור, אבל אני לא חייב לפעול מתוך הפחד הזה.'];
 /* Encouragement: the user's own sentences (D().cheers, with a category), seeded once from the first three; shown on Today, in the focus sheet, while working, in the "עידוד" tab and when stuck */
-const CHEER_CATS = [['gen', 'כללי'], ['fear', 'פחד והשוואה'], ['delay', 'דחיינות'], ['tired', 'עייפות וקושי'], ['win', 'הצלחה']];
+const CHEER_CATS = [['gen', 'כללי'], ['fear', 'פחד והשוואה'], ['delay', 'דחיינות'], ['tired', 'עייפות וקושי'], ['win', 'הצלחה'], ['me', 'המיוחדות שלי']];
 const CHEER_SEED = [['c_seed1', 'gen', REMINDERS[0]], ['c_seed2', 'fear', REMINDERS[1]], ['c_seed3', 'fear', REMINDERS[2]]];
+const UNIQUE_LINE = 'בכל רגע שעולה בי מחשבה של שיפוטיות אני רוצה לחשוב על המיוחדות שלי';
+const uniqueLine = () => (cheerAll().find(c => c.id === 'c_unique') || {}).text || UNIQUE_LINE; // follows the user's edits in the "עידוד" tab
+const uniqBox = () => '<div class="uniqbox">' + cheerAll().filter(c => c.cat === 'me').map(c => '<div class="uniqitem">🌟 ' + esc(c.text) + '</div>').join('') + '<form class="row" id="uniqForm" style="gap:8px"><input id="uniqText" placeholder="מה מיוחד בי? למשל: אני רואה פתרונות" autocomplete="off" style="flex:1;min-width:0"><button class="btn" type="button" data-act="uniqAdd">הוסף</button></form></div>';
 const cheerCatName = k => (CHEER_CATS.find(x => x[0] === k) || [0, 'כללי'])[1];
 function cheerAll() {
   const d = D(); d.cheers = d.cheers || []; d.assist = d.assist || {};
   if (!d.assist.cheersSeeded) { CHEER_SEED.forEach(([id, cat, text]) => { if (!d.cheers.some(c => c.id === id)) d.cheers.push({ id, cat, text }); }); d.assist.cheersSeeded = 1; Store.save(); }
+  if (!d.assist.uniqueSeeded) { if (!d.cheers.some(c => c.id === 'c_unique')) d.cheers.push({ id: 'c_unique', cat: 'fear', text: UNIQUE_LINE }); d.assist.uniqueSeeded = 1; Store.save(); }
   return d.cheers;
 }
 const cheerPick = (L, shift) => { if (!L.length) return null; const n = Math.floor(parse(TODAY()).getTime() / 864e5) + (shift || 0); return L[((n % L.length) + L.length) % L.length]; };
@@ -2654,22 +2659,25 @@ const CLEAR_LABEL ='אני יודע מה בדיוק הפעולה הראשונה 
 
 /* ---------- Task menu, move, subtasks ---------- */
 const findTask = id => D().tasks.find(x => x.id === id);
-function menuSheet(id) {
+function menuSheet(id) { // compact: rename in place, quiet chips, one big action
   const t = findTask(id); if (!t) return closeSheet();
-  const v = t.visionId ? visionName(t.visionId) : '';
-  sheet(`<h1>${esc(t.title)}</h1>
-   <div class="meta" style="margin-bottom:10px">${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${t.date ? `<span>${longDate(t.date)}</span>` : '<span>ללא תאריך</span>'}${projectChip(t)}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
+  const v = t.visionId ? visionName(t.visionId) : '', q = quadOf(t.quad || ''), T = TODAY();
+  const day = !t.date ? 'ללא תאריך' : t.date === T ? 'היום' : t.date === addDays(T, 1) ? 'מחר' : 'יום ' + DAYN[parse(t.date).getDay()] + ' · ' + shortDate(t.date);
+  sheet(`<div class="tmhead"><textarea id="tmTitle" rows="1" enterkeyhint="done" aria-label="שם הפעולה">${esc(t.title)}</textarea><button class="tmx" data-act="close" aria-label="סגור">✕</button></div>
+   <div class="tmchips"><button class="tmchip" data-act="moveSheet" data-id="${t.id}">📆 ${day}${t.start ? ' · ⚓' + t.start : ''}</button>
+     <button class="tmchip" data-act="editTask" data-id="${t.id}">📁 ${esc((t.projectId && projectName(t.projectId)) || 'פרויקט')}</button>
+     ${t.done ? '' : `<button class="tmchip" data-act="tmPrio" aria-expanded="false">${q ? q[1] : '🧭 עדיפות'}</button>`}
+     ${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
+   ${t.done ? '' : '<div id="tmQuad" hidden>' + quadChips(t.id, t.quad || '', '') + '</div>'}
    ${t.notes ? `<p class="sub" style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
    ${(t.subs || []).length ? `<div class="sub" style="margin:8px 0 4px">☰ תתי-פעולות (${subProg(t)})</div><div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow">${esc(x.title)}</div></div>`).join('')}</div>` : ''}
-   ${t.done ? '' : '<div class="sub" style="margin:8px 0 4px">🧭 עדיפות (דחוף / חשוב)</div>' + quadChips(t.id, t.quad || '', '')}
-   <div class="grid2">
-     ${t.done ? '' : `<button class="btn" data-act="runStart" data-id="${t.id}">◀ התחל עכשיו</button>`}
-     <button class="btn ghost" data-act="menuDone" data-id="${t.id}">${t.done ? '↺ בטל ביצוע' : '✓ בוצע'}</button>
-     <button class="btn ghost" data-act="moveSheet" data-id="${t.id}">📆 העבר</button>
-     ${t.done || !t.date ? '' : `<button class="btn ghost" data-act="toPool" data-id="${t.id}">↩ החזר לכל הפעולות</button>`}
-     <button class="btn ghost" data-act="editTask" data-id="${t.id}">✏️ ערוך</button>
-   </div>
-   <div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`);
+   <div class="tdy-acts">${t.done ? `<button class="tdy-go" data-act="menuDone" data-id="${t.id}">↺ בטל ביצוע</button>` : `<button class="tdy-go" data-act="runStart" data-id="${t.id}">${IC.play}התחל</button><button class="tdy-sq ok" data-act="menuDone" data-id="${t.id}" aria-label="סימון כבוצע">${IC.check}</button>`}</div>
+   <div class="tmfoot"><button class="lnk" data-act="editTask" data-id="${t.id}">עוד פרטים</button><button class="lnk tmdel" data-act="askDelete" data-id="${t.id}">🗑 מחק</button></div>`);
+  const el = $('#tmTitle'), fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  fit();
+  el.oninput = () => { fit(); const v2 = el.value.replace(/s+/g, ' ').trim(); if (v2) { t.title = v2; Store.save(); } };
+  el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } };
+  el.onchange = () => { el.value = t.title; render(); };
 }
 function moveSheet(id) {
   const t = findTask(id), T = TODAY();
@@ -2876,6 +2884,8 @@ const A = {
   delGoal: e => { if (confirm('למחוק את היעד?')) { D().goals = D().goals.filter(x => x.id !== e.id); Store.save(); closeSheet(); render(); } },
   star: e => { const n = +e.n; document.querySelectorAll('#stars button').forEach((b, i) => b.classList.toggle('on', i < n)); document.querySelector('input[name=energy]').value = n; },
   taskMenu: e => menuSheet(e.id),
+  uniqAdd: () => { const v = (($('#uniqText') || {}).value || '').trim(); if (!v) return; cheerAll().push({ id: uid(), cat: 'me', text: v }); Store.save(); energyHelp('judge'); },
+  tmPrio: () => { const q = $('#tmQuad'); if (q) q.hidden = !q.hidden; },
   menuDone: e => { const t = findTask(e.id); t.done = !t.done; t.doneAt = t.done ? TODAY() : ''; Store.save(); closeSheet(); render(); if (t.done && t.date === TODAY()) afterDone(t); },
   moveSheet: e => moveSheet(e.id),
   moveTo: e => { const t = findTask(e.id); deferTo(t, e.d === 'none' ? null : e.d); Store.save(); closeSheet(); render(); nudgeAny([t.id]); },
@@ -3106,6 +3116,7 @@ const A = {
   askDone: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>כבר בוצע?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn" data-act="doneYes" data-id="${t.id}">כן, בוצע ✓</button></div>`); },
   doneYes: e => { closeSheet(); const t = findTask(e.id); if (t && !t.done) A.toggleTask(e); },
   askCancel: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>לבטל את הפעולה?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn danger" data-act="cancelTask" data-id="${t.id}">כן, לבטל 🗑</button></div>`); },
+  askDelete: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>למחוק את הפעולה?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn danger" data-act="cancelTask" data-id="${t.id}" data-l="נמחקה">כן, למחוק 🗑</button></div>`); },
   askMove: e => { const t = findTask(e.id); if (!t) return; const T = TODAY(); sheet(`<h1>להעביר לתאריך אחר?</h1><div class="sub">${esc(t.title)}</div><div class="opt" style="margin:10px 0">${[['מחר', 1], ['בעוד יומיים', 2], ['בעוד שבוע', 7]].map(([l, n]) => `<button type="button" data-act="skipToday" data-id="${t.id}" data-d="${addDays(T, n)}">${l}</button>`).join('')}</div><label>תאריך אחר</label><input type="date" id="mvDate" min="${addDays(T, 1)}" value="${addDays(T, 1)}"><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn" data-act="moveDate" data-id="${t.id}">העבר</button></div>`); },
   moveDate: e => { const v = ($('#mvDate') || {}).value; if (v) A.skipToday({ id: e.id, d: v }); },
   skipToday: e => { // moves this action to another day (default: tomorrow), with an undo
@@ -3114,7 +3125,7 @@ const A = {
   },
   cancelTask: e => { // the action is cancelled (removed); the toast keeps an undo
     closeSheet(); const i = D().tasks.findIndex(x => x.id === e.id); if (i < 0) return; const t = D().tasks[i]; state.cancelUndo = { t, i }; D().tasks.splice(i, 1); state.doId = null; Store.save(); render();
-    toast(`<span>🗑 <b>${esc(t.title)}</b> בוטלה</span><button class="btn" data-act="undoCancel">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>`, 9000);
+    toast(`<span>🗑 <b>${esc(t.title)}</b> ${e.l || 'בוטלה'}</span><button class="btn" data-act="undoCancel">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>`, 9000);
   },
   undoCancel: () => { const u = state.cancelUndo; if (!u) return; D().tasks.splice(Math.min(u.i, D().tasks.length), 0, u.t); state.cancelUndo = null; Store.save(); $('#toast').hidden = true; render(); },
   undoSkip: e => { const t = findTask(e.id); if (!t) return; t.date = e.d || null; t.defers = +e.f || undefined; if (e.o !== '') t.ord = +e.o; Store.save(); $('#toast').hidden = true; render(); },
