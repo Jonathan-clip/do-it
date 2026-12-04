@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-04.3-prio-tab-wide-nav'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-04.5-no-dots'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -982,10 +982,10 @@ function projectForm() {
 }
 /* ---------- Eisenhower matrix: prioritize actions by urgent / important ---------- */
 const QUADS = [
-  ['q1', '🔴 דחוף וחשוב', 'לבצע ראשון. המוח שלך כבר ייצר לזה אדרנלין טבעי.', 'דד-ליין להיום, משבר, חשבון שחייבים לשלם עכשיו.'],
-  ['q2', '🔵 חשוב אבל לא דחוף', 'המוקש של ADHD. חובה לתזמן לזה דד-ליין מלאכותי, לשבץ ביומן בשעה קבועה או לקבוע עם חבר או שותף ללמידה (Body Doubling).', 'פרויקטים גדולים, ספורט, למידה, סדר בבית.'],
-  ['q3', '🟡 דחוף אבל לא חשוב', 'להגביל בזמן או להאציל. אל תיתן לזה לגזול לך את שעות השיא.', 'הודעות ווטסאפ, מיילים שגרתיים, בקשות של אחרים.'],
-  ['q4', '⚪ לא דחוף ולא חשוב', 'למחוק מהרשימה או להשאיר כפרס רק אחרי סיום פעולה.', 'גלילה ברשתות, סידור אובססיבי של שולחן העבודה במקום ללמוד.']
+  ['q1', 'דחוף וחשוב', 'לבצע ראשון. המוח שלך כבר ייצר לזה אדרנלין טבעי.', 'דד-ליין להיום, משבר, חשבון שחייבים לשלם עכשיו.'],
+  ['q2', 'חשוב אבל לא דחוף', 'המוקש של ADHD. חובה לתזמן לזה דד-ליין מלאכותי, לשבץ ביומן בשעה קבועה או לקבוע עם חבר או שותף ללמידה (Body Doubling).', 'פרויקטים גדולים, ספורט, למידה, סדר בבית.'],
+  ['q3', 'דחוף אבל לא חשוב', 'להגביל בזמן או להאציל. אל תיתן לזה לגזול לך את שעות השיא.', 'הודעות ווטסאפ, מיילים שגרתיים, בקשות של אחרים.'],
+  ['q4', 'לא דחוף ולא חשוב', 'למחוק מהרשימה או להשאיר כפרס רק אחרי סיום פעולה.', 'גלילה ברשתות, סידור אובססיבי של שולחן העבודה במקום ללמוד.']
 ];
 const quadOf = k => QUADS.find(q => q[0] === k);
 const quadRank = { q1: 3, q2: 2, q3: 1, q4: 0 }, quadPri = { q1: 2, q2: 1, q3: 1, q4: 0 }; // order of work, and the old priority value kept in step
@@ -1079,7 +1079,7 @@ const pickIdea = prev => { const l = ideaList().filter(x => x !== prev); return 
    The screen, the conversation flow and the memory live here. The "engine" that produces the next question and the understanding of free text
    is replaceable: right now it is a clearly labelled development stub (no AI); the real model plugs in behind Engine.turn / Engine.start. */
 const AREAS = [['work', '💼 עבודה ועסקים'], ['money', '💰 כסף וכלכלה'], ['health', '💪 בריאות וכושר'], ['couple', '❤️ זוגיות'], ['family', '👨‍👩‍👧 משפחה וחברים'], ['home', '🏠 בית וסידורים'], ['growth', '📚 למידה והתפתחות'], ['fun', '🎨 פנאי והנאה']];
-const GROUPS = [['urgent', '🔴 דחוף'], ['project', '📁 פרויקט לקדם'], ['small', '✅ פעולה קטנה'], ['long', '🎯 חשוב לטווח ארוך'], ['idea', '💡 רעיון לשמור'], ['worry', '💭 מעסיק, בלי פעולה כרגע']];
+const GROUPS = [['urgent', 'דחוף'], ['project', '📁 פרויקט לקדם'], ['small', '✅ פעולה קטנה'], ['long', '🎯 חשוב לטווח ארוך'], ['idea', '💡 רעיון לשמור'], ['worry', '💭 מעסיק, בלי פעולה כרגע']];
 const A_MODES = [['order', '🧹', 'לעשות סדר בראש', 'כשיש הרבה על הפרק ואני רוצה להבין מה חשוב'], ['weekly', '🗓', 'תכנון שבועי קצר', 'אני כבר יודע מה חשוב, רק להחליט איך מתקדמים'], ['today', '☀️', 'מה מעסיק אותי היום', 'לעדכן את הרשימה של היום לפי מה שקורה']];
 const aGroup = k => (GROUPS.find(g => g[0] === k) || GROUPS[2])[1];
 const aArea = k => (AREAS.find(a => a[0] === k) || [0, ''])[1];

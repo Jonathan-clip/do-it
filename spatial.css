@@ -354,8 +354,9 @@ html[data-design="spatial"] #nav{bottom:0;inset-inline:16px;max-width:608px;bord
 html[data-design="spatial"]{--dockb:88px}
 html[data-design="spatial"] body.miniRun{--dockb:154px}
 html[data-design="spatial"] #view .prio-f button,html[data-design="spatial"] #view .qhead b,html[data-design="spatial"] #view .chip.quad{font-variant-emoji:emoji}
-/* wider screens: full-width bottom menu (must come after the rules above) */
+/* wider screens: the bottom menu is docked to the bottom edge, exactly as wide as the table above it */
 @media (min-width:600px){
-  html[data-design="spatial"] #nav,html[data-design="spatial"] body.wide #nav{bottom:0;inset-inline:0;max-width:none;margin:0;border-radius:0;border-inline:0;border-bottom:0}
+  html[data-design="spatial"] #nav{bottom:0;inset-inline:16px;max-width:608px;margin:0 auto;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0}
+  html[data-design="spatial"] body.wide #nav{max-width:1148px}
 }
 html[data-design="spatial"] #view .prio-f button .pc{font-variant-emoji:text}
