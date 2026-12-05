@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-04.5-no-dots'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-05.2-guide'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -439,6 +439,7 @@ function runRender() {
     <button class="iconbtn runx" data-act="runClose" aria-label="סגור">✕</button><button class="iconbtn runmin" data-act="runMinimize" aria-label="מזער, הטיימר ממשיך ברקע">▁ מזער</button>
     <div class="sub">${Run.brk ? 'הפסקה' : 'עכשיו עובדים על'}</div>
     <h1>${Run.brk ? esc(Run.label || '☕ הפסקה') : esc(t.title)}</h1>
+    ${Run.brk ? '' : runGuide(t)}
     ${Run.brk && !Run.ended && Run.idea ? '<div class="remind" style="margin:6px 0">💡 ' + esc(Run.idea) + ' <button type="button" class="iconbtn" data-act="nextIdea" aria-label="רעיון אחר">↻</button></div>' : ''}
     ${!Run.brk && t && t.notes ? '<div class="sub" style="white-space:pre-wrap;margin:-6px 0 12px">' + esc(t.notes) + '</div>' : ''}
     ${Run.brk ? '' : `<label class="sub">הצעד הראשון</label><input id="runStep" value="${esc(step)}" placeholder="מה הדבר הראשון והקטן שעושים?" autocomplete="off" ${(t.subs || []).some(s => !s.done) ? 'readonly' : ''}>`}
@@ -828,47 +829,23 @@ function askMorning() {
 const FAB_L = { addTask: 'פעולה חדשה', addHabit: 'הרגל חדש', addVision: 'פריט חזון חדש', addGoal: 'יעד חדש', addList: 'רשימה חדשה' };
 const fabClose = () => { const m = $('#fabmenu'); if (m) m.hidden = true; };
 document.addEventListener('click', e => { if (!e.target.closest) return; if (!e.target.closest('#fabmenu') && !e.target.closest('.fab')) fabClose(); });
-/* ---------- Morning breathing: slow breaths, one cycle at a time (default 5 minutes) ---------- */
-const BR = { in: 4, out: 6 }; // seconds: a longer exhale calms
-const Br = { left: 0, total: 0, endAt: 0, tick: null, running: false, ended: false };
+/* ---------- Morning mantra: one general task that opens the day (keeps the older breath* data keys) ---------- */
 let breathSnooze = false;
+const MANTRA_TASK = 'לשיר מנטרה שמכוונת את היום להצלחה';
 const breathOn = () => D().assist.breathMorning !== false;
-const breathMins = () => +D().assist.breathMin || 5;
 const breathDone = d => !!((D().assist.breathLog || {})[d]);
 function breathCard(d) {
   if (d !== TODAY() || !breathOn() || breathDone(d) || workedToday() || new Date().getHours() >= 14) return '';
-  return '<div class="card row"><span style="font-size:22px">🌬</span><div class="grow"><div class="t">נשימות הבוקר · ' + breathMins() + ' דקות</div><div class="meta"><span>עוד לא בוצע</span></div></div><button class="iconbtn" data-act="breathStart">◀ להתחיל</button></div>';
+  return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div></div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
 function breathSettingsCard() {
-  const on = breathOn(), m = breathMins();
-  return '<div class="card"><div class="t"><b>🌬 נשימות בוקר</b></div><div class="sub">פותחות את הבוקר, לפני דמיון מודרך והמיקוד היומי</div>'
-    + '<div class="dzpick"><button class="' + (on ? 'on' : '') + '" data-act="breathSet" data-k="on" data-v="1">פעיל</button><button class="' + (on ? '' : 'on') + '" data-act="breathSet" data-k="on" data-v="0">כבוי</button></div>'
-    + (on ? '<div class="dzpick">' + [3, 5, 10].map(n => '<button class="' + (m === n ? 'on' : '') + '" data-act="breathSet" data-k="min" data-v="' + n + '">' + n + ' דקות</button>').join('') + '</div>' : '') + '</div>';
+  const on = breathOn();
+  return '<div class="card"><div class="t"><b>🎵 מנטרת בוקר</b></div><div class="sub">פותחת את הבוקר, לפני דמיון מודרך והמיקוד היומי</div>'
+    + '<div class="dzpick"><button class="' + (on ? 'on' : '') + '" data-act="breathSet" data-v="1">פעיל</button><button class="' + (on ? '' : 'on') + '" data-act="breathSet" data-v="0">כבוי</button></div></div>';
 }
 function breathOffer() {
   fo(TODAY()).breathAsked = true; Store.save(); // offered once a day; the card on the Today screen stays
-  sheet('<h1>🌬 נשימות של הבוקר</h1>' + morningBar('breath') + '<p class="sub">' + breathMins() + ' דקות של נשימה איטית לפני שמתחילים: שאיפה של ' + BR.in + ' שניות ונשיפה ארוכה של ' + BR.out + '. פשוט עוקבים אחרי העיגול.</p><div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathStart">◀ להתחיל</button></div>');
-}
-function breathOpen() {
-  clearInterval(Run.tick); closeSheet(); clearInterval(Br.tick);
-  Br.total = Br.left = breathMins() * 60; Br.running = false; Br.ended = false;
-  $('#run').hidden = false; document.body.classList.add('running'); breathRender();
-}
-function breathStop() { clearInterval(Br.tick); Br.running = false; $('#run').hidden = true; document.body.classList.remove('running'); }
-function breathRender() {
-  $('#run').innerHTML = '<div class="runbox brbox"><button class="iconbtn runx" data-act="breathClose" aria-label="סגור">✕</button>'
-    + '<div class="sub" style="text-align:center">🌬 נשימות הבוקר</div>'
-    + '<div class="brwrap" id="brWrap" style="--bs:1"><div class="brcircle"></div><div class="brtext"><b id="brPhase">' + (Br.ended ? 'סיימנו' : Br.running ? 'שאיפה' : 'מוכנים?') + '</b><span id="brTime">' + mmss(Br.left) + '</span></div></div>'
-    + '<div class="sub" style="text-align:center;min-height:22px">' + (Br.ended ? 'כל הכבוד. אפשר להמשיך ליום' : 'שאיפה דרך האף, נשיפה איטית דרך הפה') + '</div>'
-    + '<div class="grid2">' + (Br.ended ? '<button class="btn" data-act="breathDone">✓ להמשיך</button>' : '<button class="btn" data-act="breathToggle">' + (Br.running ? '⏸ השהה' : '◀ התחל') + '</button><button class="btn ghost" data-act="breathDone">✓ סיימתי</button>') + '</div></div>';
-}
-function breathTick() {
-  Br.left = Math.max(0, Math.ceil((Br.endAt - Date.now()) / 1000));
-  const elapsed = (Br.total * 1000 - (Br.endAt - Date.now())) / 1000, c = BR.in + BR.out, pos = ((elapsed % c) + c) % c, inh = pos < BR.in;
-  const sc = inh ? 1 + 0.38 * (pos / BR.in) : 1.38 - 0.38 * ((pos - BR.in) / BR.out);
-  const w = $('#brWrap'), p = $('#brPhase'), t = $('#brTime');
-  if (w) w.style.setProperty('--bs', sc.toFixed(3)); if (p) p.textContent = inh ? 'שאיפה' : 'נשיפה'; if (t) t.textContent = mmss(Br.left);
-  if (Br.left <= 0) { clearInterval(Br.tick); Br.running = false; Br.ended = true; try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) {} breathRender(); }
+  sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p><div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
 }
 /* ---------- Morning guided visualization: shown paragraph by paragraph, optional auto-advance and read-aloud ---------- */
 const VISUALIZATION = [
@@ -1503,6 +1480,51 @@ const pmRing = (p, size) => {
   return `<div class="pmring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/><circle class="pmarc" cx="32" cy="32" r="${r}" fill="none" stroke="${pmColor(p)}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pr / 100)).toFixed(1)}" style="--c:${c.toFixed(1)}" transform="rotate(-90 32 32)"/></svg><b>${pr}%</b></div>`;
 };
 const pmChips = p => (p.values || []).map(v => `<span class="pmval">${esc(v)}</span>`).join('');
+/* ---------- "What guides me" in a project: why, values, feeling and short insights ---------- */
+const insOf = p => [...(p.insights || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.at).localeCompare(String(a.at)));
+const projOf = id => D().projects.find(x => x.id === id);
+function guideBox(p) {
+  const all = insOf(p), n = Math.max(3, all.filter(x => x.pin).length), open = state.insAll === p.id;
+  return `<div class="card guide" style="--pc:${pmColor(p)}"><b class="gh">🧭 מה מוביל אותי</b>
+    ${p.why ? `<div class="pmwhy big">“${esc(p.why)}”</div>` : ''}
+    <div class="pmvals">${pmChips(p)}<button type="button" class="pmval add" data-act="guideVals" data-id="${p.id}">＋ ערך</button></div>
+    ${p.feel ? `<div class="sub gfeel">אני רוצה להרגיש: ${esc(p.feel)}</div>` : ''}
+    ${(open ? all : all.slice(0, n)).map(x => `<div class="gins"><button type="button" class="gpin ${x.pin ? 'on' : ''}" data-act="insPin" data-id="${p.id}" data-iid="${x.id}" aria-label="${x.pin ? 'בטל נעיצה' : 'נעץ'}">${x.pin ? '★' : '☆'}</button><div class="gtxt" data-act="insEdit" data-id="${p.id}" data-iid="${x.id}">${esc(x.text)}</div></div>`).join('')}
+    ${all.length > n ? `<button type="button" class="lnk" data-act="insMore" data-id="${p.id}">${open ? 'הצג פחות' : 'הצג הכל (' + all.length + ')'}</button>` : ''}
+    <form class="gadd" data-pid="${p.id}"><input name="t" maxlength="240" placeholder="תובנה שתוביל אותי..." aria-label="תובנה חדשה" autocomplete="off" enterkeyhint="done"><button aria-label="הוסף תובנה">＋</button></form></div>`;
+}
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest && ev.target.closest('.gadd'); if (!f) return;
+  ev.preventDefault(); const p = projOf(f.dataset.pid), text = f.elements.t.value.trim(); if (!p || !text) return;
+  (p.insights = p.insights || []).push({ id: uid(), text, at: new Date().toISOString(), pin: false });
+  f.elements.t.value = ''; Store.save(); render(); const i = document.querySelector('.gadd input'); if (i) i.focus({ preventScroll: true });
+});
+function guideValsSheet(id) {
+  const p = projOf(id); if (!p) return;
+  const vals = [...new Set([...pmValues(), ...(p.values || [])])];
+  sheet(`<h1>ערכים שמובילים אותי</h1><form id="gvForm"><div class="pmpick2">${vals.map(v => `<label class="pmcb"><input type="checkbox" name="val" value="${esc(v)}" ${(p.values || []).includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>
+    <input name="newval" placeholder="ערך משלי (אפשר כמה, מופרדים בפסיק)" autocomplete="off">
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>`);
+  $('#gvForm').onsubmit = ev => {
+    ev.preventDefault(); const f = new FormData(ev.target), extra = (f.get('newval') || '').split(/[,،]/).map(x => x.trim()).filter(Boolean);
+    if (extra.length) D().assist.values = [...new Set([...pmValues(), ...extra])];
+    p.values = [...new Set([...f.getAll('val'), ...extra])]; Store.save(); closeSheet(); render();
+  };
+}
+function insSheet(pid, iid) {
+  const p = projOf(pid), x = p && (p.insights || []).find(i => i.id === iid); if (!x) return;
+  sheet(`<h1>✏️ עריכת תובנה</h1><form id="insForm"><textarea name="t" rows="3" maxlength="240" required>${esc(x.text)}</textarea>
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>
+    <button type="button" class="btn danger" style="width:100%;margin-top:10px" data-act="insDel" data-id="${pid}" data-iid="${iid}">🗑 מחק את התובנה</button>`);
+  $('#insForm').onsubmit = ev => { ev.preventDefault(); const v = ev.target.elements.t.value.trim(); if (!v) return; x.text = v; Store.save(); closeSheet(); render(); };
+}
+function runGuide(t) { // one quiet line on the timer: a pinned insight if there is one, otherwise any insight, otherwise the values
+  const p = t && projOf(t.projectId || (t.jobId && (findJob(t.jobId) || {}).projectId)); if (!p) return '';
+  const all = insOf(p), pins = all.filter(x => x.pin), pool = pins.length ? pins : all;
+  const k = [...(t.id + TODAY())].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const line = pool.length ? pool[k % pool.length].text : (p.values || []).join(' · ');
+  return line ? '<div class="runguide">🧭 ' + esc(line) + '</div>' : '';
+}
 // ---- Stage 5: project objects. One small SVG per life area; it gains parts as real progress passes 25/50/75/100% and never shrinks (pmMax = high-water mark).
 const PM_KIND = { a1: 'building', a2: 'lab', a3: 'books', a4: 'growth', a5: 'park', a6: 'meeting', a7: 'sprout', a8: 'mountain', a9: 'star' };
 const PM_OBJ = {
@@ -1595,9 +1617,9 @@ function pmDetail(p) {
   const field = (l, v) => v ? `<div class="pmfield"><span>${l}</span><div>${v}</div></div>` : '';
   return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה למפה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="pmEdit" data-id="${p.id}" aria-label="עריכה">✏️</button></div></div>
     <div class="pmhero" style="--pc:${pmColor(p)}"><span class="pmicon big">${pmIcon(p)}</span><span class="pmobjbig">${pmObj(p, 84)}</span><div class="grow"><div class="sub">${a ? esc(a.icon + ' ' + a.name) : 'ללא תחום'}</div><div class="pmoutcome">${p.outcome ? esc(p.outcome) : '<span class="sub">עוד לא הוגדרה תוצאה רצויה</span>'}</div><div class="pmleft">⏳ ${pmLeft(p)}</div></div>${pmRing(p, 92)}</div>
-    <div class="card pminfo">${p.why ? `<div class="pmwhy big">“${esc(p.why)}”</div>` : ''}
-      ${p.values && p.values.length ? `<div class="pmvals">${pmChips(p)}</div>` : ''}
-      ${field('איך אני רוצה להרגיש', esc(p.feel || ''))}${field('התחלה', p.start ? longDate(p.start) : '')}${field('יעד', p.due ? longDate(p.due) : '')}
+    ${guideBox(p)}
+    <div class="card pminfo">
+${field('התחלה', p.start ? longDate(p.start) : '')}${field('יעד', p.due ? longDate(p.due) : '')}
       ${field('שעות בשבוע', p.hours ? p.hours + ' שעות' : '')}
       <div class="pmfield"><span>סטטוס</span><div><select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></div></div>
       <div class="pmfield"><span>עדיפות</span><div><select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div></div>
@@ -2144,6 +2166,7 @@ const views = {
         const s = projState(p), open = s.ts.filter(t => !t.done), done = s.ts.filter(t => t.done);
         return `<div class="top"><div class="row"><button class="iconbtn" data-act="backProjects" aria-label="חזרה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="renameProject" data-id="${p.id}" aria-label="שנה שם">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק">🗑</button></div></div>
          <div class="card"><div class="row"><b class="grow">${s.done}/${s.total} פעולות הושלמו</b><span class="sub">${s.mins} ד׳ נותרו</span></div><div class="bar"><div style="width:${s.pct}%"></div></div></div>
+         ${guideBox(p)}
          ${prioBox('project', p)}
          <div class="opt" style="margin-bottom:10px"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button></div>
          <h2>פעולות בפרויקט (${open.length})</h2>${open.map(t => taskRow(t, true)).join('') || '<div class="empty">אין פעולות פתוחות. הוסף פעולה, או גרור אליו פעולות מכל הפעולות</div>'}
@@ -2171,7 +2194,7 @@ const views = {
       ${featOn('vision') ? '<div class="tdy-sect">אישי</div>' : ''}
       ${item('vision', '🌟', 'חזון', `${D().visions.length} פריטים`)}
       <div class="tdy-sect">חשבון והגדרות</div>
-      <div class="tdy-item" data-act="moreSettings"><span class="ico">${lineIcon('⚙️')}</span><div class="grow"><div class="t">הגדרות</div><div class="meta">הודעות, נשימות, עיצוב, תכונות וגרסה</div></div><span style="display:inline-block;transform:rotate(${state.moreSet ? -90 : 0}deg);transition:transform .2s">${chev('l')}</span></div>
+      <div class="tdy-item" data-act="moreSettings"><span class="ico">${lineIcon('⚙️')}</span><div class="grow"><div class="t">הגדרות</div><div class="meta">הודעות, מנטרה, עיצוב, תכונות וגרסה</div></div><span style="display:inline-block;transform:rotate(${state.moreSet ? -90 : 0}deg);transition:transform .2s">${chev('l')}</span></div>
       ${state.moreSet ? `<div class="moreset">
       <div class="card"><div class="t"><b>🔔 רמת הודעות</b></div><select id="notifySel" style="margin-top:6px">${NOTIFY.map(([v, l]) => '<option value="' + v + '" ' + (notifyLevel() === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select><div class="sub" id="notifyDesc" style="margin-top:6px">${(NOTIFY.find(x => x[0] === notifyLevel()) || NOTIFY[1])[2]}</div></div>
       <div class="tdy-item" data-act="featSheet"><span class="ico">${lineIcon('🎛')}</span><div class="grow"><div class="t">ניהול תכונות</div><div class="meta">מה מוצג ומה מוסתר באפליקציה</div></div>${chev('l')}</div>
@@ -2681,11 +2704,10 @@ function menuSheet(id) { // compact: rename in place, quiet chips, one big actio
    ${t.done ? '' : '<div id="tmQuad" hidden>' + quadChips(t.id, t.quad || '', '') + '</div>'}
    ${t.notes ? `<p class="sub" style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
    ${(t.subs || []).length ? `<div class="sub" style="margin:8px 0 4px">☰ תתי-פעולות (${subProg(t)})</div><div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow">${esc(x.title)}</div></div>`).join('')}</div>` : ''}
-   <div class="tdy-acts">${t.done ? `<button class="tdy-go" data-act="menuDone" data-id="${t.id}">↺ בטל ביצוע</button>` : `<button class="tdy-go" data-act="runStart" data-id="${t.id}">${IC.play}התחל</button><button class="tdy-sq ok" data-act="menuDone" data-id="${t.id}" aria-label="סימון כבוצע">${IC.check}</button>`}</div>
-   <div class="tmfoot"><button class="lnk" data-act="editTask" data-id="${t.id}">עוד פרטים</button><button class="lnk tmdel" data-act="askDelete" data-id="${t.id}">🗑 מחק</button></div>`);
+   <div class="tdy-acts tmacts">${t.done ? `<button class="tdy-go" data-act="menuDone" data-id="${t.id}">↺ בטל ביצוע</button>` : `<button class="tdy-go" data-act="runStart" data-id="${t.id}">${IC.play}התחל</button><button class="tdy-sq ok" data-act="menuDone" data-id="${t.id}" aria-label="סימון כבוצע">${IC.check}</button>`}<button class="tdy-sq" data-act="editTask" data-id="${t.id}" aria-label="עוד פרטים ועריכה" title="עוד פרטים">${lineSvg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/>')}</button><button class="tdy-sq tmdel" data-act="askDelete" data-id="${t.id}" aria-label="מחק" title="מחק">${lineSvg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>')}</button></div>`);
   const el = $('#tmTitle'), fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
   fit();
-  el.oninput = () => { fit(); const v2 = el.value.replace(/s+/g, ' ').trim(); if (v2) { t.title = v2; Store.save(); } };
+  el.oninput = () => { fit(); const v2 = el.value.replace(/\s+/g, ' ').trim(); if (v2) { t.title = v2; Store.save(); } };
   el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } };
   el.onchange = () => { el.value = t.title; render(); };
 }
@@ -2985,6 +3007,11 @@ const A = {
   featToggle: e => { const a = D().assist; a.features = a.features || {}; a.features[e.k] = !featOn(e.k); Store.save(); applyFeatures(); featSheet(); render(); },
   pmNoop: () => {},
   pmOpen: e => { state.pmOpen = e.id; render(); window.scrollTo(0, 0); },
+  guideVals: e => guideValsSheet(e.id),
+  insEdit: e => insSheet(e.id, e.iid),
+  insMore: e => { state.insAll = state.insAll === e.id ? '' : e.id; render(); },
+  insPin: e => { const x = ((projOf(e.id) || {}).insights || []).find(i => i.id === e.iid); if (x) { x.pin = !x.pin; Store.save(); render(); } },
+  insDel: e => { const p = projOf(e.id); if (p && confirm('למחוק את התובנה?')) { p.insights = (p.insights || []).filter(i => i.id !== e.iid); Store.save(); closeSheet(); render(); } },
   pmBack: () => { state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
   pmNew: () => pmForm(),
   pmEdit: e => pmForm(e.id),
@@ -3206,12 +3233,9 @@ const A = {
   fabMenu: e => { const m = $('#fabmenu'); if (!m.hidden) return fabClose(); m.dataset.a = e.a || 'addTask'; m.innerHTML = '<button class="fabopt" data-act="fabGo">＋ ' + (FAB_L[m.dataset.a] || 'חדש') + '</button><button class="fabopt" data-act="fabThought">💭 מה עולה לי עכשיו</button>'; m.hidden = false; },
   fabGo: () => { const a = ($('#fabmenu').dataset.a) || 'addTask'; fabClose(); if (A[a]) A[a]({}); },
   fabThought: () => { fabClose(); A.capture(); },
-  breathStart: () => breathOpen(),
   breathLater: () => { breathSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
-  breathClose: () => { breathStop(); render(); },
-  breathToggle: () => { if (Br.running) { clearInterval(Br.tick); Br.running = false; } else { Br.endAt = Date.now() + Br.left * 1000; Br.running = true; clearInterval(Br.tick); Br.tick = setInterval(breathTick, 100); } breathRender(); },
-  breathDone: () => { const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); breathStop(); render(); celebrate(); setTimeout(askMorning, 600); },
-  breathSet: e => { const a = D().assist; if (e.k === 'on') a.breathMorning = e.v === '1'; else a.breathMin = +e.v; Store.save(); render(); },
+  breathDone: () => { const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
+  breathSet: e => { D().assist.breathMorning = e.v === '1'; Store.save(); render(); },
   visStart: () => visOpen(),
   visLater: () => { visualSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
   visClose: () => { visStop(); render(); },
