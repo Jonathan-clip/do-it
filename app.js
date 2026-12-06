@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-05.2-guide'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-07.2-areas-gear'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1569,11 +1569,23 @@ function pmWorld() {
 }
 function pmIsleView(id) {
   const a = pmIsles().find(x => x.id === id); if (!a) { state.pmIsle = null; return pmMap(); }
-  return `<div class="top"><button class="iconbtn" data-act="pmWorldBack" aria-label="חזרה למפת החיים">${chev('r')}<span style="margin-inline-start:6px">🌍 מפת החיים</span></button><div class="sw"><button class="iconbtn" data-act="pmNew" aria-label="פרויקט חדש">＋</button></div></div>
+  return `<div class="top"><button class="iconbtn" data-act="pmWorldBack" aria-label="חזרה למפת החיים">${chev('r')}<span style="margin-inline-start:6px">🌍 מפת החיים</span></button><div class="sw">${a.id !== '_none' ? `<button class="iconbtn" data-act="pmIsleAssign" data-id="${a.id}" aria-label="שייך פרויקטים קיימים לתחום" title="שייך פרויקטים קיימים">🔗</button>` : ''}<button class="iconbtn" data-act="pmAreasSheet" aria-label="עריכת תחומי חיים" title="עריכת תחומי חיים">⚙️</button><button class="iconbtn" data-act="pmNew" aria-label="פרויקט חדש">＋</button></div></div>
     <div class="pmhero isleview" style="--pc:${a.color}">${pmImg(a.kind, a.ps.length ? pmLevel(a.avg) : 1, 96)}<div class="grow"><div class="sub">תחום חיים</div><div class="pmoutcome">${esc(a.name)}</div><div class="pmleft">${a.ps.length ? a.ps.length + ' פרויקטים · התקדמות ממוצעת ' + a.avg + '%' : 'עוד אין כאן פרויקטים'}</div></div></div>
     ${a.ps.length ? `<div id="pmcards">${a.ps.map(pmCard).join('')}</div>` : '<div class="empty">אפשר להוסיף כאן פרויקט ראשון עם ＋</div>'}`;
 }
 
+function pmIsleAssignSheet(id) { // move existing projects into this life area
+  const a = pmAreas().find(x => x.id === id); if (!a) return;
+  const L = D().projects.filter(p => p.area !== id), here = D().projects.length - L.length;
+  sheet(`<h1>שיוך פרויקטים ל${esc(a.icon + ' ' + a.name)}</h1><div class="sub" style="margin-bottom:8px">${L.length ? 'סמן את הפרויקטים שיעברו לתחום הזה' + (here ? ' (' + here + ' כבר שם)' : '') : 'כל הפרויקטים כבר בתחום הזה'}</div>
+    <form id="iaForm">${L.map(p => { const c = pmArea(p); return `<label class="card row pmcb2"><input type="checkbox" name="p" value="${p.id}"><span style="font-size:22px">${esc(pmIcon(p))}</span><div class="grow"><b>${esc(p.title)}</b><div class="sub">${c ? 'כעת: ' + esc(c.icon + ' ' + c.name) : 'ללא תחום'}</div></div></label>`; }).join('')}
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button>${L.length ? '<button class="btn">שייך</button>' : ''}</div></form>`);
+  $('#iaForm').onsubmit = ev => {
+    ev.preventDefault(); const ids = new FormData(ev.target).getAll('p'); ids.forEach(pid => { const p = projOf(pid); if (p) p.area = id; });
+    Store.save(); closeSheet(); render();
+    if (ids.length) toast('<span>✅ שויכו ' + ids.length + ' פרויקטים ל' + esc(a.name) + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500);
+  };
+}
 function pmCard(p) {
   const f = pmFocusTask(p), st = PM_STATUS.find(x => x[0] === pmStatus(p)), a = pmArea(p), live = ['focus', 'active'].includes(pmStatus(p));
   return `<div class="pmcard" style="--pc:${pmColor(p)}" data-act="pmOpen" data-id="${p.id}">
@@ -1594,7 +1606,7 @@ function pmMap() {
   const S = state.pmStatus || 'live', list = pmVisible(), home = D().assist.homeTab === 'map', live = D().projects.filter(p => ['focus', 'active'].includes(pmStatus(p)));
   const sel = (key, cur, opts, all) => `<select data-pmf="${key}" aria-label="${all}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const filtActive = !!(state.pmArea || state.pmRange || state.pmPrio || state.pmValue);
-  return `<div class="top"><div><div class="tdy-date">לאן אני הולך, ולמה זה חשוב לי</div><h1>הפרויקטים שלי</h1></div><div class="sw"><button class="iconbtn" data-act="pmHome" aria-label="מסך הבית" title="${home ? 'זה מסך הבית. לחץ לביטול' : 'הפוך למסך הבית'}">${home ? '🏠' : '🏡'}</button><button class="iconbtn" data-act="pmNew" aria-label="פרויקט חדש">＋</button></div></div>
+  return `<div class="top"><div><div class="tdy-date">לאן אני הולך, ולמה זה חשוב לי</div><h1>הפרויקטים שלי</h1></div><div class="sw"><button class="iconbtn" data-act="pmHome" aria-label="מסך הבית" title="${home ? 'זה מסך הבית. לחץ לביטול' : 'הפוך למסך הבית'}">${home ? '🏠' : '🏡'}</button><button class="iconbtn" data-act="pmAreasSheet" aria-label="עריכת תחומי חיים" title="עריכת תחומי חיים">⚙️</button><button class="iconbtn" data-act="pmNew" aria-label="פרויקט חדש">＋</button></div></div>
     ${pmAssignBanner()}
     ${document.documentElement.dataset.design === 'spatial' ? `<div class="seg pmviewseg"><button class="${pmWorldOn() ? 'on' : ''}" data-act="pmView" data-v="world">🌍 עולם</button><button class="${pmWorldOn() ? '' : 'on'}" data-act="pmView" data-v="list">📋 רשימה</button></div>` : ''}
     <div class="seg">${[['live', 'פעילים'], ...PM_STATUS.map(x => [x[0], x[1] + ' ' + x[2]]), ['all', 'הכל']].map(([k, l]) => `<button class="${S === k ? 'on' : ''}" data-act="pmStatusF" data-k="${k}">${l}</button>`).join('')}</div>
@@ -3013,6 +3025,7 @@ const A = {
   insPin: e => { const x = ((projOf(e.id) || {}).insights || []).find(i => i.id === e.iid); if (x) { x.pin = !x.pin; Store.save(); render(); } },
   insDel: e => { const p = projOf(e.id); if (p && confirm('למחוק את התובנה?')) { p.insights = (p.insights || []).filter(i => i.id !== e.iid); Store.save(); closeSheet(); render(); } },
   pmBack: () => { state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
+  pmIsleAssign: e => pmIsleAssignSheet(e.id),
   pmNew: () => pmForm(),
   pmEdit: e => pmForm(e.id),
   pmStatusF: e => { state.pmStatus = e.k; render(); },

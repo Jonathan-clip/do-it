@@ -697,3 +697,6 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 .gadd input{flex:1;min-width:0;margin:0}
 .gadd button{flex:none;width:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}
 .runguide{margin:-6px 0 12px;text-align:center;font-size:15px;line-height:1.5;color:var(--brand);font-weight:600}
+
+.pmcb2{display:flex;align-items:center;gap:10px;cursor:pointer}
+.pmcb2 input{flex:none;width:20px;height:20px;margin:0}
