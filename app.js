@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-07.5-card-tools'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-07.6-compact-project'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1483,15 +1483,18 @@ const pmChips = p => (p.values || []).map(v => `<span class="pmval">${esc(v)}</s
 /* ---------- "What guides me" in a project: why, values, feeling and short insights ---------- */
 const insOf = p => [...(p.insights || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.at).localeCompare(String(a.at)));
 const projOf = id => D().projects.find(x => x.id === id);
+const accBox = (p, k, icon, title, sum, body, cls) => { const o = state.pmSec === k && state.pmSecP === p.id; return `<div class="card acc ${cls || ''} ${o ? 'open' : ''}" style="--pc:${pmColor(p)}"><button type="button" class="acchead" data-act="pmSec" data-s="${k}" data-id="${p.id}" aria-expanded="${o}"><span class="accic">${icon}</span><b>${title}</b><span class="accsum">${sum}</span><span class="dlchev">${o ? '▾' : '▸'}</span></button>${o ? `<div class="accbody">${body}</div>` : ''}</div>`; };
 function guideBox(p) {
   const all = insOf(p), n = Math.max(3, all.filter(x => x.pin).length), open = state.insAll === p.id;
-  return `<div class="card guide" style="--pc:${pmColor(p)}"><b class="gh">🧭 מה מוביל אותי</b>
+  const body = `<div>
     ${p.why ? `<div class="pmwhy big">“${esc(p.why)}”</div>` : ''}
     <div class="pmvals">${pmChips(p)}<button type="button" class="pmval add" data-act="guideVals" data-id="${p.id}">＋ ערך</button></div>
     ${p.feel ? `<div class="sub gfeel">אני רוצה להרגיש: ${esc(p.feel)}</div>` : ''}
     ${(open ? all : all.slice(0, n)).map(x => `<div class="gins"><button type="button" class="gpin ${x.pin ? 'on' : ''}" data-act="insPin" data-id="${p.id}" data-iid="${x.id}" aria-label="${x.pin ? 'בטל נעיצה' : 'נעץ'}">${x.pin ? '★' : '☆'}</button><div class="gtxt" data-act="insEdit" data-id="${p.id}" data-iid="${x.id}">${esc(x.text)}</div></div>`).join('')}
     ${all.length > n ? `<button type="button" class="lnk" data-act="insMore" data-id="${p.id}">${open ? 'הצג פחות' : 'הצג הכל (' + all.length + ')'}</button>` : ''}
     <form class="gadd" data-pid="${p.id}"><input name="t" maxlength="240" placeholder="תובנה שתוביל אותי..." aria-label="תובנה חדשה" autocomplete="off" enterkeyhint="done"><button aria-label="הוסף תובנה">＋</button></form></div>`;
+  const nv = (p.values || []).length, sum = p.why ? '“' + esc(p.why) + '”' : ([all.length ? all.length + ' תובנות' : '', nv ? nv + ' ערכים' : ''].filter(Boolean).join(' · ') || 'עוד ריק');
+  return accBox(p, 'guide', '🧭', 'מה מוביל אותי', sum, body, 'guide');
 }
 document.addEventListener('submit', ev => {
   const f = ev.target.closest && ev.target.closest('.gadd'); if (!f) return;
@@ -1502,14 +1505,15 @@ document.addEventListener('submit', ev => {
 /* ---------- Dilemmas in a project: the dilemma, a weakening thought, a strengthening thought, a solution ---------- */
 const dlOf = p => p.dilemmas || [];
 const DL_FIELDS = [['text', '❓ הדילמה'], ['weak', '🔻 מחשבה מחלישה'], ['strong', '🔺 מחשבה מחזקת'], ['sol', '✅ פתרון']];
-const dlWarn = p => { const n = dlOf(p).filter(d => !d.done).length; return n ? `<button type="button" class="dlwarn" data-act="dlJump" data-id="${p.id}">🧩 ${n === 1 ? 'דילמה אחת פתוחה' : n + ' דילמות פתוחות'}${chev('l')}</button>` : ''; };
 function dilemmaBox(p) {
   const L = dlOf(p), card = d => `<div class="dl ${d.done ? 'dldone' : ''}"><button type="button" class="dlhead" data-act="dlTog" data-id="${p.id}" data-did="${d.id}"><span>${d.done ? '✅' : '❓'}</span><b class="grow">${esc(d.text || 'דילמה')}</b><span class="dlchev">${state.dlOpen === d.id ? '▾' : '▸'}</span></button>
     ${state.dlOpen === d.id ? `<div class="dlbody">${DL_FIELDS.map(([k, l]) => `<label>${l}</label><textarea rows="2" maxlength="500" data-dl="${p.id}" data-did="${d.id}" data-f="${k}">${esc(d[k] || '')}</textarea>`).join('')}
       <div class="actions">${d.done ? `<button type="button" class="btn ghost" data-act="dlReopen" data-id="${p.id}" data-did="${d.id}">פתח מחדש</button>` : `<button type="button" class="btn" data-act="dlDone" data-id="${p.id}" data-did="${d.id}">✅ הוכרעה</button>`}<button type="button" class="btn ghost" data-act="dlDel" data-id="${p.id}" data-did="${d.id}">🗑 מחק</button></div></div>` : ''}</div>`;
-  return `<div class="card dlbox" id="dlbox"><b class="gh">🧩 דילמות${L.length ? ' (' + L.length + ')' : ''}</b>
+  const body = `<div id="dlbox">
     ${L.length ? [...L.filter(d => !d.done), ...L.filter(d => d.done)].map(card).join('') : '<div class="sub" style="margin-bottom:6px">דילמה שלא נפתרה תוקעת את הפרויקט. כאן אפשר לשים אותה על השולחן.</div>'}
     <form class="dladd" data-pid="${p.id}"><input name="t" maxlength="240" placeholder="דילמה חדשה..." aria-label="דילמה חדשה" autocomplete="off" enterkeyhint="done"><button aria-label="הוסף דילמה">＋</button></form></div>`;
+  const n = L.filter(d => !d.done).length;
+  return accBox(p, 'dl', '🧩', 'דילמות', n ? n + (n === 1 ? ' פתוחה' : ' פתוחות') : (L.length ? 'הכל הוכרע' : 'אין'), body, n ? 'dlhot' : '');
 }
 document.addEventListener('submit', ev => {
   const f = ev.target.closest && ev.target.closest('.dladd'); if (!f) return;
@@ -1652,15 +1656,12 @@ function pmDetail(p) {
   };
   const field = (l, v) => v ? `<div class="pmfield"><span>${l}</span><div>${v}</div></div>` : '';
   return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה למפה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="pmEdit" data-id="${p.id}" aria-label="עריכה">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק פרויקט" title="מחק פרויקט">🗑</button></div></div>
-    <div class="pmhero" style="--pc:${pmColor(p)}"><span class="pmicon big">${pmIcon(p)}</span><span class="pmobjbig">${pmObj(p, 84)}</span><div class="grow"><div class="sub">${a ? esc(a.icon + ' ' + a.name) : 'ללא תחום'}</div><div class="pmoutcome">${p.outcome ? esc(p.outcome) : '<span class="sub">עוד לא הוגדרה תוצאה רצויה</span>'}</div><div class="pmleft">⏳ ${pmLeft(p)}</div></div>${pmRing(p, 92)}</div>
-    ${dlWarn(p)}${guideBox(p)}${dilemmaBox(p)}
-    <div class="card pminfo">
-${field('התחלה', p.start ? longDate(p.start) : '')}${field('יעד', p.due ? longDate(p.due) : '')}
-      ${field('שעות בשבוע', p.hours ? p.hours + ' שעות' : '')}
-      <div class="pmfield"><span>סטטוס</span><div><select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></div></div>
-      <div class="pmfield"><span>עדיפות</span><div><select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div></div>
+    <div class="pmhero compact" style="--pc:${pmColor(p)}"><span class="pmicon">${pmIcon(p)}</span><div class="grow"><div class="pmoutcome">${p.outcome ? esc(p.outcome) : '<span class="sub">עוד לא הוגדרה תוצאה רצויה</span>'}</div><div class="sub">${a ? esc(a.icon + ' ' + a.name) : 'ללא תחום'} · ⏳ ${pmLeft(p)}</div></div>${pmRing(p, 60)}</div>
+    ${guideBox(p)}${dilemmaBox(p)}
+    <div class="pmmeta"><label>סטטוס<select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></label><label>עדיפות<select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
     ${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
-      : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע הזה (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
+      : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
     <div class="opt" style="margin:8px 0"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button></div>
     <div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות. התקדמות תוצג כשיהיו</div>'}</div>
@@ -2202,7 +2203,7 @@ const views = {
         const s = projState(p), open = s.ts.filter(t => !t.done), done = s.ts.filter(t => t.done);
         return `<div class="top"><div class="row"><button class="iconbtn" data-act="backProjects" aria-label="חזרה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="renameProject" data-id="${p.id}" aria-label="שנה שם">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק">🗑</button></div></div>
          <div class="card"><div class="row"><b class="grow">${s.done}/${s.total} פעולות הושלמו</b><span class="sub">${s.mins} ד׳ נותרו</span></div><div class="bar"><div style="width:${s.pct}%"></div></div></div>
-         ${dlWarn(p)}${guideBox(p)}${dilemmaBox(p)}
+         ${guideBox(p)}${dilemmaBox(p)}
          ${prioBox('project', p)}
          <div class="opt" style="margin-bottom:10px"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button></div>
          <h2>פעולות בפרויקט (${open.length})</h2>${open.map(t => taskRow(t, true)).join('') || '<div class="empty">אין פעולות פתוחות. הוסף פעולה, או גרור אליו פעולות מכל הפעולות</div>'}
@@ -3044,8 +3045,8 @@ const A = {
   pmNoop: () => {},
   pmOpen: e => { state.pmOpen = e.id; render(); window.scrollTo(0, 0); },
   guideVals: e => guideValsSheet(e.id),
+  pmSec: e => { if (state.pmSec === e.s && state.pmSecP === e.id) state.pmSec = ''; else { state.pmSec = e.s; state.pmSecP = e.id; } render(); },
   dlTog: e => { state.dlOpen = state.dlOpen === e.did ? '' : e.did; render(); },
-  dlJump: e => { const d = dlOf(projOf(e.id) || {}).find(x => !x.done); if (d) state.dlOpen = d.id; render(); const b = document.getElementById('dlbox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   dlReopen: e => { const d = dlOf(projOf(e.id) || {}).find(x => x.id === e.did); if (d) { d.done = false; state.dlOpen = d.id; Store.save(); render(); } },
   dlDel: e => { const p = projOf(e.id); if (p && confirm('למחוק את הדילמה?')) { p.dilemmas = dlOf(p).filter(x => x.id !== e.did); Store.save(); render(); } },
   dlDone: e => {
