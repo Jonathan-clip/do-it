@@ -700,3 +700,20 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 
 .pmcb2{display:flex;align-items:center;gap:10px;cursor:pointer}
 .pmcb2 input{flex:none;width:20px;height:20px;margin:0}
+
+/* dilemmas in a project */
+.dlwarn{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;padding:10px 14px;border:1px solid color-mix(in srgb,#e8a33d 55%,transparent);border-radius:14px;background:color-mix(in srgb,#e8a33d 14%,transparent);color:var(--ink);font:inherit;font-size:15px;text-align:start;cursor:pointer}
+.dlwarn svg{margin-inline-start:auto;width:16px;height:16px}
+.dlbox{padding:14px 16px}
+.dlbox .gh{display:block;margin-bottom:8px;font-size:15px}
+.dl{border-top:1px solid var(--line)}
+.dlhead{display:flex;align-items:center;gap:8px;width:100%;padding:10px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.dlhead b{font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.dlchev{color:var(--muted);font-variant-emoji:text}
+.dl.dldone .dlhead b{color:var(--muted);text-decoration:line-through}
+.dlbody{padding:0 0 10px}
+.dlbody label{display:block;margin:8px 0 4px;font-size:13px;color:var(--muted)}
+.dlbody textarea{width:100%;margin:0}
+.dladd{display:flex;gap:8px;margin-top:8px}
+.dladd input{flex:1;min-width:0;margin:0}
+.dladd button{flex:none;width:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}
