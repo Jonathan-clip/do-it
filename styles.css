@@ -717,3 +717,5 @@ html[data-design="spatial"] .seg button.on{color:var(--brand-ink)}
 .dladd{display:flex;gap:8px;margin-top:8px}
 .dladd input{flex:1;min-width:0;margin:0}
 .dladd button{flex:none;width:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}
+
+.pmtools2{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}

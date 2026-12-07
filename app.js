@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-07.4-del-project'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-07.5-card-tools'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1618,7 +1618,7 @@ function pmCard(p) {
     <div class="pmmid"><div class="pmobjwrap">${pmObj(p, 84)}</div><div class="grow">${p.why ? `<div class="pmwhy">“${esc(p.why)}”</div>` : `<div class="pmwhy none">אפשר להוסיף כאן את ה״למה״ שלך (✏️ בתוך הפרויקט)</div>`}
     ${p.values && p.values.length ? `<div class="pmvals">${pmChips(p)}</div>` : ''}${pmNextMile(p) ? `<div class="pmnext">⭐ אבן הדרך הבאה: <b>${esc(pmNextMile(p))}</b></div>` : ''}</div></div>
     ${f ? `<div class="pmfocus">🎯 <span>המיקוד השבוע</span><b>${esc(f.title)}</b></div>` : (live ? `<button class="lnk pmpick" data-act="pmFocusSet" data-id="${p.id}">＋ בחר מיקוד לשבוע</button>` : '')}
-    <div class="pmopen">לפתיחת הפרויקט ${chev('l')}</div></div>`;
+    <div class="pmtools2"><button class="iconbtn" data-act="pmEdit" data-id="${p.id}" aria-label="עריכת פרויקט" title="עריכת פרויקט">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק פרויקט" title="מחק פרויקט">🗑</button></div></div>`;
 }
 function pmVisible() {
   const S = state.pmStatus || 'live', A = state.pmArea || '', R = state.pmRange || '';
