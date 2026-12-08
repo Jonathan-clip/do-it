@@ -745,3 +745,11 @@ html #view .pmfocusbig.empty{display:flex;align-items:center;justify-content:spa
 html #view .pmfocusbig.empty .btn{width:auto;flex:none;min-height:36px;height:36px;padding:0 12px;font-size:14px;margin:0}
 html #view .pmmeta label{margin:0!important}
 html #view .pmfocusbig.empty{flex-direction:row!important}
+
+/* sub-projects */
+.pmsubrow{position:relative;display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;touch-action:pan-y}
+.pmsubrow .pmicon{width:36px;height:36px;font-size:20px;border-radius:12px;flex:none}
+.pmsubrow .grow{cursor:pointer;min-width:0}
+.pmsubrow.pmdrag,.pmcard.pmdrag{z-index:5;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pmsubrow.pmbefore::before,.pmsubrow.pmafter::after,.pmcard.pmbefore::before,.pmcard.pmafter::after{content:"";position:absolute;inset-inline:0;height:3px;background:var(--brand);border-radius:3px}
+.pmsubrow.pmbefore::before,.pmcard.pmbefore::before{top:-4px}.pmsubrow.pmafter::after,.pmcard.pmafter::after{bottom:-4px}
