@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-08.2-subprojects'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-10.1-syncfix'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -30,11 +30,12 @@ function migrate2(d) {
   d.tasks = keep; d.v = 2; return d;
 }
 const COLS = ['visions', 'tasks', 'habits', 'lists', 'goals', 'projects', 'jobs', 'rhythm', 'dayRewards', 'breakIdeas', 'cheers', 'topics', 'sessions', 'knowledge', 'kcols', 'diary'], MAPS = ['weeks', 'notes', 'journal', 'focus', 'org', 'rhythmLog', 'dayLog', 'review', 'visual', 'assist'];
+const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
 const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return h + ':' + str.length; };
 function itemHashes(d) { // one entry per collection item / per dated entry, so changes and deletions can be tracked
   const o = {};
-  COLS.forEach(c => (d[c] || []).forEach(it => { o[c + ':' + it.id] = hash(JSON.stringify(it)); }));
-  MAPS.forEach(m => Object.keys(d[m] || {}).forEach(k => { o[m + '|' + k] = hash(JSON.stringify(d[m][k])); }));
+  COLS.forEach(c => (d[c] || []).forEach(it => { o[c + ':' + it.id] = hash(stable(it)); }));
+  MAPS.forEach(m => Object.keys(d[m] || {}).forEach(k => { o[m + '|' + k] = hash(stable(d[m][k])); }));
   return o;
 }
 const Store = {
@@ -55,8 +56,15 @@ const Store = {
     this.track();
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); localStorage.setItem(TS_KEY, new Date().toISOString()); } catch (e) {}
     Cloud.schedulePush();
+  },
+  // An automatic change made by the app itself: kept locally, but not stamped, so it can never beat a real edit made on another device
+  saveQuiet() {
+    this.resnap();
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) {}
   }
 };
+const sameData = (a, b) => stable(itemHashes(a)) === stable(itemHashes(b));
+const UID_KEY = 'doit-sync-user';
 // Merge two copies item by item: the newer edit of each item wins, a deletion wins over an older edit, nothing is dropped silently.
 function mergeData(local, remote) {
   const lm = local._meta || { u: {}, del: {} }, rm = remote._meta || { u: {}, del: {} }, out = empty(), om = (out._meta = { u: {}, del: {} });
@@ -94,32 +102,59 @@ const Cloud = {
     });
   },
   localTs() { try { return localStorage.getItem(TS_KEY) || ''; } catch (e) { return ''; } },
+  // Always read the cloud first, merge item by item, and write only if the cloud did not change in the meantime.
+  // A device holding an old copy can therefore never overwrite newer work.
   async sync() {
     if (!this.user) return;
-    this.status = 'syncing'; render();
-    const { data: row, error } = await this.sb.from('doit_data').select('data,updated_at').eq('user_id', this.user.id).maybeSingle();
-    if (error) { this.status = 'error'; render(); return; }
-    const lt = this.localTs(), ls = this.lastSynced(), dirty = !!lt && lt > ls, cloudNew = !!row && row.updated_at > ls;
-    if (row && cloudNew && !dirty) { // only the cloud changed: take it
-      Store.data = migrate(Object.assign(empty(), row.data)); Store.resnap();
-      try { localStorage.setItem(KEY, JSON.stringify(Store.data)); localStorage.setItem(TS_KEY, row.updated_at); localStorage.setItem(SYNC_KEY, row.updated_at); } catch (e) {}
-      this.status = 'ok'; render();
-    } else if (row && cloudNew && dirty) { // both sides changed (e.g. phone and computer): merge, never overwrite
-      Store.data = mergeData(migrate(Store.data), migrate(Object.assign(empty(), row.data))); Store.resnap();
-      const now = new Date().toISOString();
-      try { localStorage.setItem(KEY, JSON.stringify(Store.data)); localStorage.setItem(TS_KEY, now); } catch (e) {}
-      await this.push(); render();
-    } else await this.push();
+    if (this.busy) { this.again = true; return; }
+    this.busy = true;
+    try {
+      do { this.again = false; await this.syncOnce(); } while (this.again && this.user);
+    } catch (e) { this.status = 'error'; render(); }
+    this.busy = false;
+  },
+  async syncOnce() {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const table = () => this.sb.from('doit_data'), id = this.user.id;
+      const { data: row, error } = await table().select('data,updated_at').eq('user_id', id).maybeSingle();
+      if (error) { this.status = 'error'; render(); return; }
+      // from here to the write there is no await, so nothing can change under our feet
+      let changedHere = false, upload = !row, cloud = null;
+      if (row) {
+        cloud = migrate(Object.assign(empty(), row.data));
+        const local = migrate(Store.data), lt = this.localTs(), dirty = !!lt && lt > this.lastSynced();
+        let owner = ''; try { owner = localStorage.getItem(UID_KEY) || ''; } catch (e) {}
+        // on a tie (no newer stamp on either side) the side that has unsent edits wins, otherwise the cloud
+        const next = owner && owner !== id ? cloud : dirty ? mergeData(local, cloud) : mergeData(cloud, local);
+        upload = !sameData(next, cloud);
+        if (!sameData(next, local)) { this.backup(local); Store.data = next; Store.resnap(); changedHere = true; }
+      }
+      const ts = upload ? new Date().toISOString() : row.updated_at, before = this.localTs();
+      if (upload) {
+        const res = row
+          ? await table().update({ data: Store.data, updated_at: ts }).eq('user_id', id).eq('updated_at', row.updated_at).select('user_id')
+          : await table().insert({ user_id: id, data: Store.data, updated_at: ts }).select('user_id');
+        if (res.error && row) { this.status = 'error'; render(); return; }
+        if (res.error || !res.data.length) continue; // another device wrote just now: read again and merge
+      }
+      try {
+        localStorage.setItem(KEY, JSON.stringify(Store.data)); localStorage.setItem(UID_KEY, id);
+        if (this.localTs() === before) { localStorage.setItem(TS_KEY, ts); localStorage.setItem(SYNC_KEY, ts); }
+      } catch (e) {}
+      const was = this.status; this.status = 'ok';
+      if (changedHere || was !== 'ok') render();
+      return;
+    }
+    this.status = 'error'; render();
+  },
+  // Safety copies on the device: the first one taken by this version is never overwritten
+  backup(d) {
+    const copy = JSON.stringify(d);
+    try { if (!localStorage.getItem('doit-backup-first')) localStorage.setItem('doit-backup-first', copy); } catch (e) {}
+    try { localStorage.setItem('doit-backup-last', copy); } catch (e) {}
   },
   lastSynced() { try { return localStorage.getItem(SYNC_KEY) || ''; } catch (e) { return ''; } },
-  schedulePush() { if (!this.user) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 800); },
-  async push() {
-    if (!this.user) return;
-    const ts = this.localTs() || new Date().toISOString();
-    const { error } = await this.sb.from('doit_data').upsert({ user_id: this.user.id, data: Store.data, updated_at: ts });
-    if (!error) { try { localStorage.setItem(SYNC_KEY, ts); } catch (e) {} }
-    this.status = error ? 'error' : 'ok'; render();
-  }
+  schedulePush() { if (!this.user) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), 800); }
 };
 // Pick up changes made on another device when the app comes back to the foreground
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Cloud.user && Date.now() - (Cloud.lastPull || 0) > 15000) { Cloud.lastPull = Date.now(); Cloud.sync(); } });
@@ -345,7 +380,7 @@ function sweepPast() {
   const T = TODAY(); if (state.sweptDay === T) return; state.sweptDay = T;
   const L = D().tasks.filter(t => t.date && t.date < T && !t.done); if (!L.length) return;
   state.sweepUndo = L.map(t => [t.id, t.date]);
-  L.forEach(t => { t.from = t.date; t.date = null; delete t.ord; }); Store.save();
+  L.forEach(t => { t.from = t.date; t.date = null; delete t.ord; }); Store.saveQuiet();
   setTimeout(() => toast('<span>' + L.length + ' פעולות שלא בוצעו הועברו ל"ללא תאריך"</span><button class="btn" data-act="undoSweep">בטל</button><button data-act="toastClose">✕</button>', 9000), 700);
 }
 function doneSection(d, ts, hs) {
@@ -2254,6 +2289,7 @@ const views = {
       ${breathSettingsCard()}
       ${dzCard()}
       <div class="card row"><div class="grow"><div class="t">גרסה ${APP_VERSION}</div><div class="sub">אם נראה שהאפליקציה לא מעודכנת, לחץ כדי לנקות את המטמון ולטעון מחדש</div></div><button class="iconbtn" data-act="refreshApp">🔄 רענון</button></div>
+      <div class="card row"><div class="grow"><div class="t">גיבוי לקובץ</div><div class="sub">שומר את כל הנתונים שבמכשיר הזה לקובץ</div></div><button class="iconbtn" data-act="exportData">⬇️ הורדה</button></div>
       </div>` : ''}
       <div class="tdy-item" data-act="account"><span class="ico">${lineIcon('☁️')}</span><div class="grow"><div class="t">כניסה וסנכרון</div><div class="meta">${Cloud.user ? esc(Cloud.user.email) : 'לא מחובר'}</div></div>${chev('l')}</div></div>`;
   },
@@ -3246,6 +3282,11 @@ const A = {
     const b = $('#carryBtn'); if (b) { b.textContent = '✓ הועברו ' + list.length + ' פעולות להיום'; b.disabled = true; b.removeAttribute('data-act'); } else toast('<span>⏩ הועברו ' + list.length + ' פעולות להיום</span><button data-act="toastClose" aria-label="סגור">✕</button>', 5000);
   },
   hideSyncHint: () => { try { localStorage.setItem('doit-sync-hint-off', '1'); } catch (e) {} render(); },
+  exportData: () => {
+    const files = [['doit-backup-' + TODAY(), JSON.stringify(D())]];
+    try { const first = localStorage.getItem('doit-backup-first'); if (first) files.push(['doit-backup-before-sync-' + TODAY(), first]); } catch (e) {}
+    files.forEach(([name, text]) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  },
   refreshApp: async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {} location.href = location.pathname + '?' + (DEMO ? 'demo&' : '') + 'r=' + Date.now(); },
   clearOk: () => { const f = $('#f'); if (!f) return; f.dataset.ok = '1'; $('#clHint').innerHTML = '<div class="ok">✓ אישרת את הניסוח. אפשר לשמור.</div>'; },
   useSuggest: e => { const f = $('#f'); if (!f || !f.title) return; f.title.value = e.s; f.title.dispatchEvent(new Event('input')); f.title.focus(); },
