@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-10.1-syncfix'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-12.1-firebase'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -88,21 +88,92 @@ function mergeData(local, remote) {
   out.v = 3; return out;
 }
 
-/* ---------- Cloud sync (Supabase: table doit_data, one row per user, RLS) ---------- */
-const SB_URL = 'https://enzcazdpviwehxonnbrk.supabase.co';
-const SB_KEY = 'sb_publishable_w7OeOyy4SoQAJHhEzVpajw_HghVFed-';
+/* ---------- Cloud sync (Firebase: Authentication + Firestore) ----------
+   Firestore layout:  users/{uid}/items/{encodeURIComponent(key)}
+   One document per collection item (tasks:<id>) or per dated entry (journal|2026-12-01), instead of one big blob:
+   a Firestore document is limited to 1 MiB, while the app data (photos, files) can reach several MB.
+   A document holds { k: key, c: collection, d: item as JSON text (or x: deletion stamp), u: edit stamp, h: content hash, st: server time }.
+   The item-by-item merge (mergeData) is unchanged: it decides, the cloud only stores. Only documents changed since the last sync are read. */
+const FB_CFG = { apiKey: 'AIzaSyAS1v0_uH2OPIVFpCkSKvbdbwnTEgFbd-0', authDomain: 'do-it-yes.firebaseapp.com', projectId: 'do-it-yes', storageBucket: 'do-it-yes.firebasestorage.app', messagingSenderId: '147945572004', appId: '1:147945572004:web:db866c27c22fb14e39c831' }; // public by design; access is enforced by firestore.rules
+const FB_VER = '10.14.1', FB_REGION = 'europe-west1', CURSOR_KEY = 'doit-fb-cursor', MAX_DOC_BYTES = 950000;
+const docIdOf = key => encodeURIComponent(key);
+const splitKey = key => { const i = key.search(/[:|]/); return { c: key.slice(0, i), sep: key[i], rest: key.slice(i + 1) }; };
+// Cloud documents -> a partial data object plus the stamps (_meta) that mergeData needs
+function remoteFromDocs(docs) {
+  const r = empty(), m = (r._meta = { u: {}, del: {} }); r.v = 3; // documents are only ever written by v3 clients (or the migration script, which refuses older data)
+  docs.forEach(x => {
+    if (!x || !x.k || !x.c) return;
+    if (x.x) { m.del[x.k] = x.x; return; }
+    let it; try { it = JSON.parse(x.d); } catch (e) { return; }
+    if (COLS.includes(x.c)) r[x.c].push(it); else if (MAPS.includes(x.c)) r[x.c][splitKey(x.k).rest] = it; else return;
+    m.u[x.k] = x.u || '';
+  });
+  return r;
+}
+// What to write for one key: a live item, or a deletion stamp
+function recordFor(d, key, hashes) {
+  const m = d._meta || { u: {}, del: {} }, { c, sep, rest } = splitKey(key);
+  if (!(key in hashes)) return m.del[key] ? { stamp: m.del[key], rec: { k: key, c, x: m.del[key] } } : null;
+  const it = sep === ':' ? (d[c] || []).find(x => String(x.id) === rest) : (d[c] || {})[rest];
+  if (it === undefined) return null;
+  const text = JSON.stringify(it);
+  if (text.length > MAX_DOC_BYTES / 2 && new Blob([text]).size > MAX_DOC_BYTES) { console.warn('Do It: item too large for the cloud, kept on this device only:', key); return null; }
+  const u = m.u[key] || '';
+  return { stamp: u, rec: { k: key, c, d: text, u, h: hashes[key] } };
+}
+// Which keys must be sent. full = compare everything with the cloud; otherwise only what was stamped after the last sync.
+function keysToPush(d, hashes, remoteDocs, since, full) {
+  const m = d._meta || { u: {}, del: {} }, byKey = new Map(remoteDocs.map(x => [x.k, x]));
+  const live = Object.keys(hashes), dead = Object.keys(m.del).filter(k => !(k in hashes));
+  const cand = full ? [...live, ...dead] : [...live.filter(k => (m.u[k] || '') > since), ...dead.filter(k => m.del[k] > since)];
+  return cand.filter(k => { const r = byKey.get(k); if (!r) return true; return k in hashes ? (r.x || r.h !== hashes[k]) : r.x !== m.del[k]; });
+}
 const Cloud = {
-  sb: null, user: null, status: 'offline', timer: null,
-  init() {
-    if (DEMO || !window.supabase) return;
-    this.sb = window.supabase.createClient(SB_URL, SB_KEY);
-    this.sb.auth.onAuthStateChange((ev, session) => {
-      this.user = session ? session.user : null;
-      if (this.user) setTimeout(() => this.sync(), 0); else { this.status = 'offline'; render(); }
-    });
+  fb: null, user: null, status: 'offline', timer: null,
+  async init() {
+    if (DEMO) return;
+    try {
+      const u = f => import(`https://www.gstatic.com/firebasejs/${FB_VER}/${f}.js`);
+      const [A, Au, F, Fn] = await Promise.all([u('firebase-app'), u('firebase-auth'), u('firebase-firestore'), u('firebase-functions')]);
+      const app = A.initializeApp(FB_CFG);
+      this.fb = { auth: Au.getAuth(app), Au, db: F.getFirestore(app), F, fns: Fn.getFunctions(app, FB_REGION), Fn };
+      Au.onAuthStateChanged(this.fb.auth, u => {
+        this.user = u || null;
+        if (this.user) setTimeout(() => this.sync(), 0); else { this.status = 'offline'; render(); }
+      });
+    } catch (e) { this.fb = null; }
+    render();
   },
   localTs() { try { return localStorage.getItem(TS_KEY) || ''; } catch (e) { return ''; } },
-  // Always read the cloud first, merge item by item, and write only if the cloud did not change in the meantime.
+  getCursor(uid) { try { const [u, ms] = (localStorage.getItem(CURSOR_KEY) || '').split('@'); return u === uid ? +ms || 0 : 0; } catch (e) { return 0; } },
+  setCursor(uid, ms) { try { localStorage.setItem(CURSOR_KEY, uid + '@' + ms); } catch (e) {} },
+  // transport: documents changed since cursorMs (all of them when 0)
+  async pull(uid, cursorMs) {
+    const { db, F } = this.fb, col = F.collection(db, 'users', uid, 'items');
+    const snap = await F.getDocs(cursorMs ? F.query(col, F.where('st', '>=', F.Timestamp.fromMillis(cursorMs))) : col);
+    let max = cursorMs; const docs = [];
+    snap.forEach(s => { const x = s.data(); docs.push(x); if (x.st && x.st.toMillis) max = Math.max(max, x.st.toMillis()); });
+    return { docs, cursor: max };
+  },
+  // transport: write records, but never over a newer version already in the cloud. Returns how many were skipped for that reason.
+  async push(uid, list) {
+    const { db, F } = this.fb; let skipped = 0;
+    for (let i = 0; i < list.length; i += 100) {
+      const part = list.slice(i, i + 100); let n = 0;
+      await F.runTransaction(db, async tx => {
+        const refs = part.map(e => F.doc(db, 'users', uid, 'items', docIdOf(e.rec.k))), snaps = await Promise.all(refs.map(r => tx.get(r)));
+        n = 0;
+        part.forEach((e, j) => {
+          const cur = snaps[j].exists() ? snaps[j].data() : null;
+          if (cur && (cur.x || cur.u || '') > e.stamp) { n++; return; }
+          tx.set(refs[j], Object.assign({}, e.rec, { st: F.serverTimestamp() }));
+        });
+      });
+      skipped += n;
+    }
+    return skipped;
+  },
+  // Always read what changed in the cloud first, merge item by item, then send only our own changes.
   // A device holding an old copy can therefore never overwrite newer work.
   async sync() {
     if (!this.user) return;
@@ -110,42 +181,30 @@ const Cloud = {
     this.busy = true;
     try {
       do { this.again = false; await this.syncOnce(); } while (this.again && this.user);
-    } catch (e) { this.status = 'error'; render(); }
+    } catch (e) { console.warn('Do It sync:', e); this.status = 'error'; render(); }
     this.busy = false;
   },
   async syncOnce() {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const table = () => this.sb.from('doit_data'), id = this.user.id;
-      const { data: row, error } = await table().select('data,updated_at').eq('user_id', id).maybeSingle();
-      if (error) { this.status = 'error'; render(); return; }
-      // from here to the write there is no await, so nothing can change under our feet
-      let changedHere = false, upload = !row, cloud = null;
-      if (row) {
-        cloud = migrate(Object.assign(empty(), row.data));
-        const local = migrate(Store.data), lt = this.localTs(), dirty = !!lt && lt > this.lastSynced();
-        let owner = ''; try { owner = localStorage.getItem(UID_KEY) || ''; } catch (e) {}
-        // on a tie (no newer stamp on either side) the side that has unsent edits wins, otherwise the cloud
-        const next = owner && owner !== id ? cloud : dirty ? mergeData(local, cloud) : mergeData(cloud, local);
-        upload = !sameData(next, cloud);
-        if (!sameData(next, local)) { this.backup(local); Store.data = next; Store.resnap(); changedHere = true; }
-      }
-      const ts = upload ? new Date().toISOString() : row.updated_at, before = this.localTs();
-      if (upload) {
-        const res = row
-          ? await table().update({ data: Store.data, updated_at: ts }).eq('user_id', id).eq('updated_at', row.updated_at).select('user_id')
-          : await table().insert({ user_id: id, data: Store.data, updated_at: ts }).select('user_id');
-        if (res.error && row) { this.status = 'error'; render(); return; }
-        if (res.error || !res.data.length) continue; // another device wrote just now: read again and merge
-      }
-      try {
-        localStorage.setItem(KEY, JSON.stringify(Store.data)); localStorage.setItem(UID_KEY, id);
-        if (this.localTs() === before) { localStorage.setItem(TS_KEY, ts); localStorage.setItem(SYNC_KEY, ts); }
-      } catch (e) {}
-      const was = this.status; this.status = 'ok';
-      if (changedHere || was !== 'ok') render();
-      return;
-    }
-    this.status = 'error'; render();
+    const uid = this.user.uid, startTs = new Date().toISOString();
+    let owner = ''; try { owner = localStorage.getItem(UID_KEY) || ''; } catch (e) {}
+    const foreign = !!owner && owner !== uid, since0 = foreign ? 0 : this.getCursor(uid), full = !since0;
+    const { docs, cursor } = await this.pull(uid, since0);
+    // from here to the write there is no await, so nothing can change under our feet
+    const remote = remoteFromDocs(docs), local = migrate(Store.data), lt = this.localTs(), dirty = !!lt && lt > this.lastSynced(), cloudEmpty = full && !docs.length;
+    // on a tie (no newer stamp on either side) the side that has unsent edits wins, otherwise the cloud; data of another account is never merged in
+    const next = cloudEmpty ? local : foreign ? migrate(remote) : dirty ? mergeData(local, remote) : mergeData(remote, local);
+    let changedHere = false;
+    if (!sameData(next, local)) { this.backup(local); Store.data = next; Store.resnap(); changedHere = true; }
+    const hashes = itemHashes(next), before = this.localTs();
+    const send = keysToPush(next, hashes, docs, foreign ? '' : this.lastSynced(), full || foreign).map(k => recordFor(next, k, hashes)).filter(Boolean);
+    if (send.length) { if (await this.push(uid, send)) this.again = true; }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Store.data)); localStorage.setItem(UID_KEY, uid);
+      if (this.localTs() === before) { localStorage.setItem(TS_KEY, startTs); localStorage.setItem(SYNC_KEY, startTs); }
+    } catch (e) {}
+    this.setCursor(uid, cursor);
+    const was = this.status; this.status = 'ok';
+    if (changedHere || was !== 'ok') render();
   },
   // Safety copies on the device: the first one taken by this version is never overwritten
   backup(d) {
@@ -1176,14 +1235,15 @@ const Engine = {
   suggestSteps(topic, s) { const c = s && s.sugg && s.sugg[topic]; if (c && c.length) return c; return ['לכתוב בשורה אחת מה התוצאה שאני רוצה', 'לפתוח את הקובץ או המסמך הרלוונטי', 'להתקשר או לשלוח הודעה אחת בנושא']; }
 };
 
-/* ---- Real AI (stage 2). The app talks only to our own Supabase Edge Function "doit-assistant" (it holds the Anthropic key; the key is never in the app).
+/* ---- Real AI (stage 2). The app talks only to our own Firebase Cloud Function "doitAssistant" (functions/index.js; it holds the Anthropic key; the key is never in the app).
    Used only when: signed in + the user gave consent. Any failure falls back to the dev stub, and the banner says so. ---- */
 const AI = {
   fell: false, last: null, status: '',
-  on() { return !!(Cloud.user && Cloud.sb && asstPrefs().consent); },
+  on() { return !!(Cloud.user && Cloud.fb && asstPrefs().consent); },
   async invoke(body) {
-    const { data, error } = await Cloud.sb.functions.invoke('doit-assistant', { body });
-    if (error) { let code = 'error'; try { const j = await error.context.json(); code = j.error || code; } catch (e) {} throw new Error(code); }
+    let data;
+    try { data = (await Cloud.fb.Fn.httpsCallable(Cloud.fb.fns, 'doitAssistant')(body)).data; }
+    catch (e) { throw new Error(e.code === 'functions/unauthenticated' ? 'login' : /^[a-z_]+$/.test(e.message || '') ? e.message : 'error'); }
     if (!data || !data.ok) throw new Error('no_answer');
     return data;
   },
@@ -1272,7 +1332,7 @@ const bubble = h => '<div class="bub ' + (h.role === 'u' ? 'me' : 'bot') + '">' 
 const devBanner = () => !AI.on() ? '<div class="devnote">🛠 מצב ללא AI: השאלות והסיווג כאן הם דוגמה מתוכנתת. כדי לחבר עוזר AI אמיתי, היכנס לחשבון והפעל אותו במסך הראשי של העוזר.</div>' : AI.fell ? '<div class="devnote">⚠ לא הצלחתי להתחבר ל-AI כרגע, ולכן התשובה האחרונה היא דוגמה מתוכנתת ולא AI. אפשר לנסות שוב.</div>' : '';
 function aiCard() {
   const pf = asstPrefs(), head = '<div class="t"><b>🤖 עוזר AI אמיתי</b></div>';
-  if (!Cloud.sb) return '<div class="card">' + head + '<div class="sub">לא זמין במצב דמו או בלי חיבור לענן.</div></div>';
+  if (!Cloud.fb) return '<div class="card">' + head + '<div class="sub">לא זמין במצב דמו או בלי חיבור לענן.</div></div>';
   if (!Cloud.user) return '<div class="card">' + head + '<div class="sub">כדי להפעיל AI צריך להיכנס לחשבון.</div><div class="opt" style="margin-top:8px"><button data-act="account">כניסה</button></div></div>';
   if (!pf.consent) return '<div class="card">' + head + '<div class="sub">כרגע העוזר עובד בלי AI. אפשר להפעיל AI, אחרי שתראה בדיוק מה נשלח.</div><div class="opt" style="margin-top:8px"><button class="on" data-act="aiConsent">להפעיל עוזר AI</button></div></div>';
   const st = { ok: '✅ העוזר האמיתי מחובר ופעיל.', nokey: '⚠ השרת עוד לא קיבל מפתח AI (ראה הוראות).', login: '⚠ צריך להיכנס מחדש לחשבון.', error: '⚠ אין חיבור לפונקציית ה-AI (אולי עוד לא הותקנה).', busy: 'בודק חיבור...' }[AI.status] || 'מופעל. אפשר לבדוק שהחיבור עובד.';
@@ -2885,10 +2945,18 @@ function bulkRender(showMiss) {
   $('#sheet .panel').scrollTop = st;
 }
 
-const authErr = m => /not allowed|disabled/i.test(m) ? 'ההרשמה סגורה בפרויקט הזה. אם כבר יש לך חשבון (למשל מ-FitMe), היכנס עם אותו אימייל וסיסמה בכפתור "כניסה".' : /invalid login/i.test(m) ? 'אימייל או סיסמה שגויים. אם נרשמת ב-FitMe, השתמש באותה סיסמה.' : /already|registered/i.test(m) ? 'כבר קיים חשבון עם האימייל הזה. היכנס בכפתור "כניסה".' : /confirm/i.test(m) ? 'צריך לאשר את האימייל לפני הכניסה.' : m;
+const authErr = e => { const c = (e && e.code) || '';
+  return c === 'auth/operation-not-allowed' ? 'כניסה עם אימייל וסיסמה לא מופעלת בפרויקט הזה.'
+    : /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'אימייל או סיסמה שגויים.'
+    : c === 'auth/email-already-in-use' ? 'כבר קיים חשבון עם האימייל הזה. היכנס בכפתור "כניסה".'
+    : c === 'auth/weak-password' ? 'הסיסמה חלשה מדי. צריך לפחות 8 תווים.'
+    : c === 'auth/invalid-email' ? 'כתובת האימייל לא תקינה.'
+    : c === 'auth/too-many-requests' ? 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.'
+    : c === 'auth/network-request-failed' ? 'אין חיבור לאינטרנט.'
+    : (e && e.message) || 'שגיאה לא צפויה'; };
 function accountSheet() {
   if (DEMO) { sheet(`<h1>מצב דמו</h1><p class="sub">זו גרסת הדגמה עם נתונים בדויים. אין כאן כניסה או סנכרון, והנתונים נשמרים רק בדפדפן הזה.</p><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); return; }
-  if (!Cloud.sb) { sheet(`<h1>סנכרון</h1><p class="sub">לא ניתן לטעון את שירות הענן (בדוק חיבור לאינטרנט). הנתונים נשמרים בינתיים בטלפון.</p><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); return; }
+  if (!Cloud.fb) { sheet(`<h1>סנכרון</h1><p class="sub">לא ניתן לטעון את שירות הענן (בדוק חיבור לאינטרנט). הנתונים נשמרים בינתיים בטלפון.</p><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); return; }
   if (Cloud.user) {
     const st = { ok: 'מסונכרן ✓', syncing: 'מסנכרן...', error: 'שגיאת סנכרון', offline: '' }[Cloud.status];
     sheet(`<h1>החשבון שלי</h1><p>${esc(Cloud.user.email)}</p><p class="sub">${st}</p>
@@ -2904,8 +2972,8 @@ function accountSheet() {
      <div class="actions"><button type="button" class="btn ghost" data-act="close">המשך בלי ענן</button></div></form>`);
   $('#f').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const { error } = await Cloud.sb.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
-    if (error) $('#authMsg').textContent = authErr(error.message); else closeSheet();
+    try { await Cloud.fb.Au.signInWithEmailAndPassword(Cloud.fb.auth, f.get('email'), f.get('password')); closeSheet(); }
+    catch (error) { $('#authMsg').textContent = authErr(error); }
   };
 }
 
@@ -3436,13 +3504,11 @@ const A = {
   },
   account: accountSheet,
   syncNow: () => { closeSheet(); Cloud.sync(); },
-  logout: async () => { await Cloud.sb.auth.signOut(); closeSheet(); },
+  logout: async () => { await Cloud.fb.Au.signOut(Cloud.fb.auth); closeSheet(); },
   signup: async () => {
     const f = $('#f'); if (!f.reportValidity()) return;
-    const { data, error } = await Cloud.sb.auth.signUp({ email: f.email.value, password: f.password.value });
-    $('#authMsg').style.color = error ? 'var(--danger)' : 'var(--brand)';
-    $('#authMsg').textContent = error ? authErr(error.message) : (data.session ? 'נרשמת בהצלחה' : 'נשלח אימייל אימות. אשר אותו ואז היכנס.');
-    if (data && data.session) closeSheet();
+    try { await Cloud.fb.Au.createUserWithEmailAndPassword(Cloud.fb.auth, f.email.value, f.password.value); closeSheet(); }
+    catch (error) { $('#authMsg').style.color = 'var(--danger)'; $('#authMsg').textContent = authErr(error); }
   },
   dayTog: (e, el) => el.classList.toggle('on'),
   shift: e => { state.date = addDays(state.date, +e.n); render(); },
