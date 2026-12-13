@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.1-mantras'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.2-shots'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -252,6 +252,23 @@ function shrinkPhoto(file, cb) { // downscale so the data fits comfortably in lo
   }; im.src = r.result; };
   r.readAsDataURL(file);
 }
+/* ---------- Screenshots attached to an action (paste with Ctrl+V in the action form) ---------- */
+const SHOT_MAX = 4, SHOT_ONE = 420000, SHOT_ALL = 2500000; // data-URL characters: per image, and for all actions together (local storage is ~5MB)
+function shrinkShot(file, cb) {
+  const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => {
+    let k = Math.min(1, 1200 / Math.max(im.width, im.height)), out = '';
+    for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', 0.72); if (out.length <= SHOT_ONE) break; k *= 0.75; }
+    cb(out);
+  }; im.onerror = () => cb(''); im.src = r.result; };
+  r.readAsDataURL(file);
+}
+const shotsSize = () => D().tasks.reduce((n, t) => n + (t.imgs || []).reduce((m, u) => m + u.length, 0), 0);
+function shotOpen(url) {
+  const o = document.createElement('div'); o.className = 'shotview'; o.innerHTML = '<img alt="צילום מסך"><button class="iconbtn" aria-label="סגור">✕</button>'; o.querySelector('img').src = url;
+  o.onclick = () => o.remove(); document.body.appendChild(o);
+}
+const shotsRow = t => (t.imgs && t.imgs.length) ? '<div class="shots">' + t.imgs.map((u, i) => '<span class="shot"><img src="' + u + '" alt="צילום מסך ' + (i + 1) + '" data-act="shotView" data-id="' + t.id + '" data-i="' + i + '"></span>').join('') + '</div>' : '';
 /* ---------- Knowledge hub: things worth keeping, separate from the daily work ---------- */
 const K_MAX_FILE = 400 * 1024, K_MAX_TOTAL = 4.2e6;
 const kUrl = t => /^https?:\/\/\S+$/i.test((t || '').trim()) ? t.trim() : '';
@@ -536,6 +553,7 @@ function runRender() {
     ${Run.brk ? '' : runGuide(t)}
     ${Run.brk && !Run.ended && Run.idea ? '<div class="remind" style="margin:6px 0">💡 ' + esc(Run.idea) + ' <button type="button" class="iconbtn" data-act="nextIdea" aria-label="רעיון אחר">↻</button></div>' : ''}
     ${!Run.brk && t && t.notes ? '<div class="sub" style="white-space:pre-wrap;margin:-6px 0 12px">' + esc(t.notes) + '</div>' : ''}
+    ${!Run.brk && t ? shotsRow(t) : ''}
     ${Run.brk ? '' : `<label class="sub">הצעד הראשון</label><input id="runStep" value="${esc(step)}" placeholder="מה הדבר הראשון והקטן שעושים?" autocomplete="off" ${(t.subs || []).some(s => !s.done) ? 'readonly' : ''}>`}
     ${Run.edit && !Run.running ? `<div class="opt runmins"><input id="runCustom" type="number" inputmode="numeric" min="1" max="600" value="${cur}" aria-label="דקות" style="width:84px;text-align:center"> <span class="sub">דקות</span> <button class="on" data-act="runMinsSet">אישור</button></div>`
     : `<div class="opt runmins">${mins.map(m => `<button class="${Run.total === m * 60 ? 'on' : ''}" data-act="runMins" data-m="${m}" ${Run.running ? 'disabled' : ''}>${m} ד׳</button>`).join('')}<button data-act="runMinsEdit" aria-label="זמן אחר" ${Run.running ? 'disabled' : ''}>✎</button></div>`}
@@ -1528,7 +1546,7 @@ function taskRow(t, showDate) {
     <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}">${t.done ? '✓' : ''}</button>
     <div class="grow" data-act="taskMenu" data-id="${t.id}">
       <div class="t">${hxMark(t)}${titleP(t)}</div>
-      <div class="meta">${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
+      <div class="meta">${(t.imgs || []).length ? '<span title="צילומי מסך">📎 ' + t.imgs.length + '</span>' : ''}${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
     </div>${t.done ? '' : `<button class="playbtn" data-act="runStart" data-id="${t.id}" aria-label="התחל עכשיו">◀</button>`}</div>${subsHtml}</div>`;
 }
 function habitRow(h, d) {
@@ -2596,11 +2614,12 @@ function taskForm(id, presetDate, presetProject, preset) {
    <div id="clHint" class="clarity">${id ? '' : clarityHTML('', true)}</div>
    <label>מתי?</label>
    <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}</div>
+   <label>פרויקט (אופציונלי)</label><select name="owner">${ownerOpts(t.projectId ? 'p:' + t.projectId : '')}</select>
+   <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
+   <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
+   <details class="moreopts" ${id || t.repeat || t.start || (t.subs || []).length ? 'open' : ''}><summary>אפשרויות נוספות</summary>
    <label>שעת התחלה קבועה (עוגן, אופציונלי)</label><input type="time" name="start" value="${t.start || ''}" oninput="document.getElementById('leadBox').hidden=!this.value">
    <div id="leadBox" ${t.start ? '' : 'hidden'}><label>התראה לפני העוגן</label><select name="lead">${[[0, 'ללא התראה'], [15, 'רבע שעה לפני'], [30, 'חצי שעה לפני'], [60, 'שעה לפני'], [120, 'שעתיים לפני']].map(([v, l]) => `<option value="${v}" ${(t.lead === undefined ? 15 : t.lead) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-   <label>פרויקט (אופציונלי)</label><select name="owner">${ownerOpts(t.projectId ? 'p:' + t.projectId : '')}</select>
-   <details class="moreopts" ${id || t.repeat || t.notes || (t.subs || []).length ? 'open' : ''}><summary>אפשרויות נוספות</summary>
-   <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
    <label>תתי-פעולות (אופציונלי, שורה לכל תת-פעולה)</label><textarea name="subs" rows="2" placeholder="צעדים קטנים בתוך הפעולה">${esc((t.subs || []).map(x => x.title).join('\n'))}</textarea>
    <label>תאריך אחר</label><input type="date" name="date" value="${t.date || ''}" oninput="document.querySelectorAll('#dateChips button').forEach(b=>b.classList.remove('on'))">
    <label>חוזרת? (בסיום נוצרת הפעולה הבאה)</label><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -2615,6 +2634,27 @@ function taskForm(id, presetDate, presetProject, preset) {
    </details>
    <div class="actions">${id ? '<button type="button" class="btn danger" data-act="delTask" data-id="' + id + '">מחק</button>' : ''}<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div>
   </form>`);
+  const imgs = (t.imgs || []).slice(), box = $('#shotBox'), drawShots = () => {
+    box.innerHTML = '<div class="shots">' + imgs.map((u, i) => '<span class="shot"><img src="' + u + '" alt="צילום מסך ' + (i + 1) + '" data-i="' + i + '"><button type="button" class="shotx" data-i="' + i + '" aria-label="הסר">✕</button></span>').join('') + '</div>'
+      + '<div class="sub shothint">' + (imgs.length < SHOT_MAX ? 'הדבק כאן צילום מסך (Ctrl+V), או <button type="button" class="linkbtn" id="shotPick">בחר תמונה</button>' : 'אפשר עד ' + SHOT_MAX + ' תמונות') + '</div>';
+    const pk = $('#shotPick'); if (pk) pk.onclick = () => $('#shotFile').click();
+  }, addShot = file => {
+    if (!file) return; if (imgs.length >= SHOT_MAX) { toast('<span>אפשר עד ' + SHOT_MAX + ' תמונות לפעולה</span>'); return; }
+    shrinkShot(file, url => {
+      if (!url) { toast('<span>לא הצלחתי לקרוא את התמונה</span>'); return; }
+      if (shotsSize() + imgs.reduce((n, u) => n + u.length, 0) + url.length > SHOT_ALL) { toast('<span>יש הרבה תמונות שמורות. מחק כמה תמונות ישנות כדי להוסיף</span>'); return; }
+      imgs.push(url); drawShots();
+    });
+  };
+  drawShots();
+  box.onclick = ev => { const x = ev.target.closest('.shotx'), im = ev.target.closest('img'); if (x) { imgs.splice(+x.dataset.i, 1); drawShots(); } else if (im) shotOpen(imgs[+im.dataset.i]); };
+  $('#shotFile').onchange = ev => { [...ev.target.files].forEach(addShot); ev.target.value = ''; };
+  const onPaste = ev => {
+    if (!document.body.contains(form)) { document.removeEventListener('paste', onPaste); return; }
+    const files = [...((ev.clipboardData || {}).items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
+    if (!files.length) return; ev.preventDefault(); files.forEach(addShot);
+  };
+  document.addEventListener('paste', onPaste);
   // Clarity gate: new tasks (or a changed title) must be confirmed with "זה ברור" before they are saved.
   const form = $('#f'), origTitle = id ? t.title : null;
   form.owner.addEventListener('change', () => { // "＋ פעולה / פרויקט חדש" creates it on the spot and selects it
@@ -2631,7 +2671,7 @@ function taskForm(id, presetDate, presetProject, preset) {
     e.preventDefault();
     if (blocked()) { const why = clarity(form.title.value)[0]; $('#clHint').innerHTML = clarityHTML(form.title.value, true); form.title.focus(); alert('לא ניתן לשמור: הפעולה לא כתובה בצורה ברורה.\n' + why); return; }
     const f = new FormData(e.target), own = f.get('owner') || '', jobId = '', projectId = own.startsWith('p:') ? own.slice(2) : '', prevS = t.subs || [], subs = (f.get('subs') || '').split('\n').map(x => x.trim()).filter(Boolean).map(l => prevS.find(x => x.title === l) || { id: uid(), title: l, done: false });
-    const obj = { title: f.get('title').trim(), date: f.get('date') || null, start: f.get('start') || '', lead: +f.get('lead') || 0, priority: f.get('quad') ? quadPri[f.get('quad')] : (t.priority || 0), quad: f.get('quad') || '', diff: +f.get('diff') || 0, visionId: t.visionId || '', jobId, projectId, subs, notes: f.get('notes'), repeat: f.get('repeat') || '', print: f.get('print') === 'on', brainless: f.get('brainless') === 'on', energy: +f.get('energy'), mins: +f.get('mins') };
+    const obj = { title: f.get('title').trim(), date: f.get('date') || null, start: f.get('start') || '', lead: +f.get('lead') || 0, priority: f.get('quad') ? quadPri[f.get('quad')] : (t.priority || 0), quad: f.get('quad') || '', diff: +f.get('diff') || 0, visionId: t.visionId || '', jobId, projectId, subs, notes: f.get('notes'), repeat: f.get('repeat') || '', print: f.get('print') === 'on', brainless: f.get('brainless') === 'on', energy: +f.get('energy'), mins: +f.get('mins'), imgs: imgs.slice() };
     let saved = t;
     if (id) Object.assign(t, obj); else { saved = { id: uid(), done: false, subs: [], ...obj }; D().tasks.push(saved); }
     resolveLong([saved]);
@@ -2865,6 +2905,7 @@ function menuSheet(id) { // compact: rename in place, quiet chips, one big actio
      ${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
    ${t.done ? '' : '<div id="tmQuad" hidden>' + quadChips(t.id, t.quad || '', '') + '</div>'}
    ${t.notes ? `<p class="sub" style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
+   ${shotsRow(t)}
    ${(t.subs || []).length ? `<div class="sub" style="margin:8px 0 4px">☰ תתי-פעולות (${subProg(t)})</div><div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow">${esc(x.title)}</div></div>`).join('')}</div>` : ''}
    <div class="tdy-acts tmacts">${t.done ? `<button class="tdy-go" data-act="menuDone" data-id="${t.id}">↺ בטל ביצוע</button>` : `<button class="tdy-go" data-act="runStart" data-id="${t.id}">${IC.play}התחל</button><button class="tdy-sq ok" data-act="menuDone" data-id="${t.id}" aria-label="סימון כבוצע">${IC.check}</button>`}<button class="tdy-sq" data-act="editTask" data-id="${t.id}" aria-label="עוד פרטים ועריכה" title="עוד פרטים">${lineSvg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/>')}</button><button class="tdy-sq" data-act="dupTask" data-id="${t.id}" aria-label="שכפל" title="שכפל">${lineSvg('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>')}</button><button class="tdy-sq tmdel" data-act="askDelete" data-id="${t.id}" aria-label="מחק" title="מחק">${lineSvg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>')}</button></div>`);
   const el = $('#tmTitle'), fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
@@ -3432,6 +3473,7 @@ const A = {
   fabGo: () => { const a = ($('#fabmenu').dataset.a) || 'addTask'; fabClose(); if (A[a]) A[a]({}); },
   fabThought: () => { fabClose(); A.capture(); },
   breathLater: () => { breathSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
+  shotView: e => { const t = findTask(e.id); if (t && t.imgs && t.imgs[+e.i]) shotOpen(t.imgs[+e.i]); },
   mantraPlay: e => mantraPlay(+e.i),
   breathDone: () => { mantraStop(); const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
   breathSet: e => { D().assist.breathMorning = e.v === '1'; Store.save(); render(); },

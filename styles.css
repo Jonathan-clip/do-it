@@ -758,3 +758,16 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .mantras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .mantrabtn { font-size: 14px; }
 .mantrabtn.on { background: var(--accent, #4f8cff); color: #fff; }
+
+/* Screenshots attached to an action */
+.shotbox { border: 1.5px dashed var(--line, #c9d6dc); border-radius: 14px; padding: 8px; min-height: 44px; outline: none; }
+.shotbox:focus { border-color: var(--accent, #0b7a9c); }
+.shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.shot { position: relative; display: inline-block; }
+.shot img { height: 72px; width: auto; max-width: 140px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line, #d5e0e5); cursor: zoom-in; display: block; }
+.shotx { position: absolute; top: -6px; inset-inline-start: -6px; width: 22px; height: 22px; padding: 0; min-width: 0; border-radius: 50%; border: none; background: #333; color: #fff; font-size: 12px; line-height: 22px; cursor: pointer; }
+.shothint { margin: 2px 2px 0; }
+.linkbtn { background: none; border: none; padding: 0; color: var(--accent, #0b7a9c); text-decoration: underline; font: inherit; cursor: pointer; min-height: 0; box-shadow: none; }
+.shotview { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.shotview img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.shotview button { position: absolute; top: 12px; inset-inline-start: 12px; }
