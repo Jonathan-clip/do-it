@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.2-shots'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.3-form'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -2607,21 +2607,21 @@ const visionOpts = sel => `<option value="">ללא קישור</option>` + D().vi
 function taskForm(id, presetDate, presetProject, preset) {
   const t = id ? D().tasks.find(x => x.id === id) : { title: '', date: presetDate !== undefined ? presetDate : state.date, priority: 0, print: false, visionId: '', projectId: presetProject || '', notes: '', energy: 3, mins: 15, repeat: '', jobId: '', ...preset };
   const mo = [...new Set([5, 10, 15, 20, 30, 45, 60, 90, t.mins || 15])].sort((a, b) => a - b);
+  const otherDate = !!t.date && ![TODAY(), addDays(TODAY(), 1)].includes(t.date);
   sheet(`<h1>${id ? 'עריכת פעולה' : 'פעולה חדשה'}</h1>
   ${id ? '' : newChips('action')}
   <form id="f">
    <label>מה לעשות (פעולה אחת, ברורה ומוחשית)</label><input name="title" required value="${esc(t.title)}" autofocus autocomplete="off">
    <div id="clHint" class="clarity">${id ? '' : clarityHTML('', true)}</div>
    <label>מתי?</label>
-   <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}</div>
-   <label>פרויקט (אופציונלי)</label><select name="owner">${ownerOpts(t.projectId ? 'p:' + t.projectId : '')}</select>
+   <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';document.getElementById('dateOther').hidden=true;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}<button type="button" id="dateOtherBtn" class="${otherDate ? 'on' : ''}" onclick="document.getElementById('dateOther').hidden=false;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');const i=this.closest('form').elements.date;i.focus();try{i.showPicker()}catch(e){}">📅 תאריך אחר</button></div>
+   <div id="dateOther" ${otherDate ? '' : 'hidden'}><input type="date" name="date" value="${t.date || ''}"></div>
+   <label>פרויקט</label><select name="owner" required>${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
    <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
-   <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
    <details class="moreopts" ${id || t.repeat || t.start || (t.subs || []).length ? 'open' : ''}><summary>אפשרויות נוספות</summary>
    <label>שעת התחלה קבועה (עוגן, אופציונלי)</label><input type="time" name="start" value="${t.start || ''}" oninput="document.getElementById('leadBox').hidden=!this.value">
    <div id="leadBox" ${t.start ? '' : 'hidden'}><label>התראה לפני העוגן</label><select name="lead">${[[0, 'ללא התראה'], [15, 'רבע שעה לפני'], [30, 'חצי שעה לפני'], [60, 'שעה לפני'], [120, 'שעתיים לפני']].map(([v, l]) => `<option value="${v}" ${(t.lead === undefined ? 15 : t.lead) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
    <label>תתי-פעולות (אופציונלי, שורה לכל תת-פעולה)</label><textarea name="subs" rows="2" placeholder="צעדים קטנים בתוך הפעולה">${esc((t.subs || []).map(x => x.title).join('\n'))}</textarea>
-   <label>תאריך אחר</label><input type="date" name="date" value="${t.date || ''}" oninput="document.querySelectorAll('#dateChips button').forEach(b=>b.classList.remove('on'))">
    <label>חוזרת? (בסיום נוצרת הפעולה הבאה)</label><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
    <label>כמה אנרגיה זה דורש ממך? (1 = קל, 5 = הכי מאמץ)</label>
    <div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= (t.energy || 0) ? 'on' : ''}" data-act="star" data-n="${n}">★</button>`).join('')}</div>
@@ -2632,6 +2632,7 @@ function taskForm(id, presetDate, presetProject, preset) {
    <label class="row" style="color:var(--ink)"><input type="checkbox" name="brainless" style="width:auto" ${t.brainless ? 'checked' : ''}> ⚡ Brainless (פעולה פשוטה שאפשר להעיף ברגע)</label>
    ${featOn('dayextras') ? `<label class="row" style="color:var(--ink)"><input type="checkbox" name="print" style="width:auto" ${t.print ? 'checked' : ''}> סמן להדפסה</label>` : ''}
    </details>
+   <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
    <div class="actions">${id ? '<button type="button" class="btn danger" data-act="delTask" data-id="' + id + '">מחק</button>' : ''}<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div>
   </form>`);
   const imgs = (t.imgs || []).slice(), box = $('#shotBox'), drawShots = () => {
