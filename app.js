@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.4-closed'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.6-projdrag'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -613,13 +613,13 @@ const allSeg = () => '<div class="seg allseg"><button class="' + (state.allMode 
 function projectsBoard() { // "כל הפעולות" grouped by project: compact rows, drag an action onto a row to assign it
   const open = D().tasks.filter(t => !t.done), cap = 8, po = state.projOpen = state.projOpen || {};
   const isOpen = id => po[id] === undefined ? id === 'none' : po[id];
-  const sec = p => { const ts = open.filter(t => t.projectId === p.id), s = projState(p), o = isOpen(p.id);
-    return '<section class="prow" data-drop="p:' + p.id + '"><div class="prh"><b class="grow" data-act="projToggle" data-id="' + p.id + '"><bdi>' + esc(p.title) + '</bdi></b><span class="sub">' + s.done + '/' + s.total + '</span><button class="lnk" data-act="renameProject" data-id="' + p.id + '">עריכה</button></div><div class="bar thin"><div style="width:' + s.pct + '%"></div></div>'
+  const sec = p => { const ts = open.filter(t => t.projectId === p.id), s = projState(p), o = isOpen(p.id), sub = !!p.parentId && D().projects.some(x => x.id === p.parentId);
+    return '<section class="prow' + (sub ? ' psub' : '') + '" data-drop="p:' + p.id + '" data-pid="' + p.id + '"><div class="prh"><b class="grow" data-act="projToggle" data-id="' + p.id + '"><bdi>' + (sub ? '↳ ' : '') + esc(p.title) + '</bdi></b><span class="sub">' + s.done + '/' + s.total + '</span><button class="lnk" data-act="renameProject" data-id="' + p.id + '">עריכה</button></div><div class="bar thin"><div style="width:' + s.pct + '%"></div></div>'
       + (o ? '<div class="pbody">' + ts.slice(0, cap).map(projCard).join('') + (ts.length > cap ? '<div class="sub">ועוד ' + (ts.length - cap) + ' פעולות</div>' : '') + (ts.length ? '' : '<div class="sub mxempty">גרור לכאן פעולה</div>') + '<button class="lnk" data-act="openProject" data-id="' + p.id + '">פתח את הפרויקט</button></div>' : '') + '</section>'; };
   const free = open.filter(t => !t.projectId || !D().projects.some(p => p.id === t.projectId)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   return '<div class="top"><h1>כל הפעולות</h1><div class="sw"><button class="iconbtn" data-act="addProject">＋ פרויקט</button></div></div>' + allSeg()
-    + '<div class="sub" style="margin:6px 0">לחיצה על שם פרויקט פותחת את הפעולות שלו. גרור פעולה (בטלפון: לחיצה ארוכה ואז גרירה) אל שורת פרויקט כדי לשייך אותה.</div>'
-    + D().projects.map(sec).join('') + '<section class="prow none" data-drop="p:none"><div class="prh"><b class="grow" data-act="projToggle" data-id="none">ללא פרויקט</b><span class="sub">' + free.length + '</span></div>' + (isOpen('none') ? '<div class="pbody">' + (free.slice(0, 40).map(projCard).join('') || '<div class="sub mxempty">כל הפעולות משויכות לפרויקט</div>') + (free.length > 40 ? '<div class="sub">ועוד ' + (free.length - 40) + '. עבור לתצוגת רשימה כדי לראות הכל.</div>' : '') + '</div>' : '') + '</section>'
+    + '<div class="sub" style="margin:6px 0">לחיצה על שם פרויקט פותחת את הפעולות שלו. גרור פעולה (בטלפון: לחיצה ארוכה ואז גרירה) אל שורת פרויקט כדי לשייך אותה. כדי להפוך פרויקט לתת-פרויקט, גרור את שורת הפרויקט (אחיזה בכותרת) אל פרויקט האב.</div>'
+    + D().projects.filter(p => !p.parentId || !D().projects.some(x => x.id === p.parentId)).map(p => sec(p) + pmKids(p).map(sec).join('')).join('') + '<section class="prow none" data-drop="p:none"><div class="prh"><b class="grow" data-act="projToggle" data-id="none">ללא פרויקט</b><span class="sub">' + free.length + '</span></div>' + (isOpen('none') ? '<div class="pbody">' + (free.slice(0, 40).map(projCard).join('') || '<div class="sub mxempty">כל הפעולות משויכות לפרויקט</div>') + (free.length > 40 ? '<div class="sub">ועוד ' + (free.length - 40) + '. עבור לתצוגת רשימה כדי לראות הכל.</div>' : '') + '</div>' : '') + '</section>'
     + '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>';
 }
 /* ---------- Wellbeing: energy states with suggestions, rhythm (meals / rest / hourly break), day start & end, deferral nudge, morning review ---------- */
@@ -2619,6 +2619,7 @@ function taskForm(id, presetDate, presetProject, preset) {
    <label>פרויקט</label><select name="owner" required>${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
    <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
    <details class="moreopts"><summary>אפשרויות נוספות</summary>
+   <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
    <label>שעת התחלה קבועה (עוגן, אופציונלי)</label><input type="time" name="start" value="${t.start || ''}" oninput="document.getElementById('leadBox').hidden=!this.value">
    <div id="leadBox" ${t.start ? '' : 'hidden'}><label>התראה לפני העוגן</label><select name="lead">${[[0, 'ללא התראה'], [15, 'רבע שעה לפני'], [30, 'חצי שעה לפני'], [60, 'שעה לפני'], [120, 'שעתיים לפני']].map(([v, l]) => `<option value="${v}" ${(t.lead === undefined ? 15 : t.lead) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
    <label>תתי-פעולות (אופציונלי, שורה לכל תת-פעולה)</label><textarea name="subs" rows="2" placeholder="צעדים קטנים בתוך הפעולה">${esc((t.subs || []).map(x => x.title).join('\n'))}</textarea>
@@ -2632,7 +2633,6 @@ function taskForm(id, presetDate, presetProject, preset) {
    <label class="row" style="color:var(--ink)"><input type="checkbox" name="brainless" style="width:auto" ${t.brainless ? 'checked' : ''}> ⚡ Brainless (פעולה פשוטה שאפשר להעיף ברגע)</label>
    ${featOn('dayextras') ? `<label class="row" style="color:var(--ink)"><input type="checkbox" name="print" style="width:auto" ${t.print ? 'checked' : ''}> סמן להדפסה</label>` : ''}
    </details>
-   <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
    <div class="actions">${id ? '<button type="button" class="btn danger" data-act="delTask" data-id="' + id + '">מחק</button>' : ''}<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div>
   </form>`);
   const imgs = (t.imgs || []).slice(), box = $('#shotBox'), drawShots = () => {
@@ -2644,7 +2644,7 @@ function taskForm(id, presetDate, presetProject, preset) {
     shrinkShot(file, url => {
       if (!url) { toast('<span>לא הצלחתי לקרוא את התמונה</span>'); return; }
       if (shotsSize() + imgs.reduce((n, u) => n + u.length, 0) + url.length > SHOT_ALL) { toast('<span>יש הרבה תמונות שמורות. מחק כמה תמונות ישנות כדי להוסיף</span>'); return; }
-      imgs.push(url); drawShots();
+      imgs.push(url); drawShots(); const dt = form.querySelector('details'); if (dt) dt.open = true;
     });
   };
   drawShots();
@@ -3474,6 +3474,7 @@ const A = {
   fabGo: () => { const a = ($('#fabmenu').dataset.a) || 'addTask'; fabClose(); if (A[a]) A[a]({}); },
   fabThought: () => { fabClose(); A.capture(); },
   breathLater: () => { breathSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
+  undoProjNest: e => { const c = D().projects.find(x => x.id === e.id); if (c) { c.parentId = e.p || ''; if (!e.p) delete c.parentId; Store.save(); render(); } $('#toast').hidden = true; },
   shotView: e => { const t = findTask(e.id); if (t && t.imgs && t.imgs[+e.i]) shotOpen(t.imgs[+e.i]); },
   mantraPlay: e => mantraPlay(+e.i),
   breathDone: () => { mantraStop(); const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
@@ -3785,6 +3786,16 @@ function dragLoop() { // auto-scroll the board sideways (works the same in RTL) 
   dragMove(Drag.x, Drag.y);
   Drag.raf = requestAnimationFrame(dragLoop);
 }
+// Turn a project into a sub-project of another (one level only, like the sub-project selector in the project form)
+function projNest(cid, pid) {
+  const c = D().projects.find(x => x.id === cid), p = D().projects.find(x => x.id === pid), say = m => toast('<span>' + m + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 5000);
+  if (!c || !p || c === p || c.parentId === pid) return;
+  if (p.parentId) return say('אפשר רק רמה אחת: "' + esc(p.title) + '" כבר תת-פרויקט, אז אי אפשר להכניס אליו פרויקט');
+  if (pmKids(c).length) return say('ל"' + esc(c.title) + '" יש כבר תתי-פרויקטים, אז אי אפשר להכניס אותו לתוך פרויקט אחר');
+  const prev = c.parentId || '', ord = pmKids(p).length;
+  c.parentId = pid; c.mord = ord; Store.save(); render();
+  toast('<span>📂 <b>' + esc(c.title) + '</b> הוא עכשיו תת-פרויקט של <b>' + esc(p.title) + '</b></span><button class="btn ghost" data-act="undoProjNest" data-id="' + cid + '" data-p="' + prev + '">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>', 7000);
+}
 function dragEnd(drop) {
   const was = Drag.active, id = Drag.id, col = Drag.over, nest = Drag.nest, ref = Drag.ref, before = Drag.before;
   dragReset();
@@ -3792,6 +3803,7 @@ function dragEnd(drop) {
   Drag.suppressClick = true; setTimeout(() => { Drag.suppressClick = false; }, 60);
   if (drop && nest) { nestInto(id, nest); return; }
   if (!drop || !col) return;
+  if (id.startsWith('proj:')) { const tgt = col.dataset.drop || ''; if (tgt.startsWith('p:') && tgt !== 'p:none') projNest(id.slice(5), tgt.slice(2)); return; }
   const target = col.dataset.drop, t = findTask(id);
   if (!t || ['overdue', 'later', 'done'].includes(target)) return; // columns you cannot drop into
   if (target.startsWith('p:')) { const pid = target.slice(2) === 'none' ? '' : target.slice(2); if ((t.projectId || '') !== pid) { const j = t.jobId && findJob(t.jobId); t.projectId = pid; if (j && j.projectId !== pid) t.jobId = ''; Store.save(); render(); toast('<span>📁 ' + (pid ? 'שויכה לפרויקט: <b>' + esc((D().projects.find(p => p.id === pid) || {}).title || '') + '</b>' : 'הוצאה מהפרויקט') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); } return; } // projects board: drop on a project to assign the action
@@ -3806,9 +3818,9 @@ function dragEnd(drop) {
   if (moved || ref) { Store.save(); render(); if (moved) nudgeAny([t.id]); }
 }
 document.addEventListener('pointerdown', e => {
-  const card = e.target.closest('.ucard');
+  const card = e.target.closest('.ucard') || (e.target.closest('.prh') && !e.target.closest('button') && e.target.closest('.prow[data-pid]'));
   if (!card || e.target.closest('.check') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  Object.assign(Drag, { el: card, id: card.dataset.task, sx: e.clientX, sy: e.clientY, pid: e.pointerId, active: false });
+  Object.assign(Drag, { el: card, id: card.dataset.task || ('proj:' + card.dataset.pid), sx: e.clientX, sy: e.clientY, pid: e.pointerId, active: false });
   if (e.pointerType !== 'mouse') Drag.timer = setTimeout(() => dragStart(Drag.sx, Drag.sy), 380);
 });
 document.addEventListener('pointermove', e => {

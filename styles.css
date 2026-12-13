@@ -771,3 +771,8 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .shotview { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .shotview img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 .shotview button { position: absolute; top: 12px; inset-inline-start: 12px; }
+
+/* Projects list: sub-projects nested, project rows draggable by the header */
+.prow .prh { cursor: grab; }
+.prow.psub { margin-inline-start: 22px; border-inline-start: 2px solid var(--line, #d5e0e5); padding-inline-start: 10px; }
+.prow.dragging { opacity: .45; }
