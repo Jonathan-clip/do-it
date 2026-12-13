@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.3-form'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.4-closed'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -2618,7 +2618,7 @@ function taskForm(id, presetDate, presetProject, preset) {
    <div id="dateOther" ${otherDate ? '' : 'hidden'}><input type="date" name="date" value="${t.date || ''}"></div>
    <label>פרויקט</label><select name="owner" required>${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
    <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
-   <details class="moreopts" ${id || t.repeat || t.start || (t.subs || []).length ? 'open' : ''}><summary>אפשרויות נוספות</summary>
+   <details class="moreopts"><summary>אפשרויות נוספות</summary>
    <label>שעת התחלה קבועה (עוגן, אופציונלי)</label><input type="time" name="start" value="${t.start || ''}" oninput="document.getElementById('leadBox').hidden=!this.value">
    <div id="leadBox" ${t.start ? '' : 'hidden'}><label>התראה לפני העוגן</label><select name="lead">${[[0, 'ללא התראה'], [15, 'רבע שעה לפני'], [30, 'חצי שעה לפני'], [60, 'שעה לפני'], [120, 'שעתיים לפני']].map(([v, l]) => `<option value="${v}" ${(t.lead === undefined ? 15 : t.lead) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
    <label>תתי-פעולות (אופציונלי, שורה לכל תת-פעולה)</label><textarea name="subs" rows="2" placeholder="צעדים קטנים בתוך הפעולה">${esc((t.subs || []).map(x => x.title).join('\n'))}</textarea>
