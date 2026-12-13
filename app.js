@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.7-projlist'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.10-spotify'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -494,6 +494,7 @@ function toast(html, ms = 9000) {
   toast.t = setTimeout(() => { el.hidden = true; }, ms);
 }
 function showNext(doneId) {
+  return; // the "next suggestion" popup after finishing an action was removed on request
   if (notifyLevel() === 'quiet') { const q = doneId ? findTask(doneId) : null; if (q && q.done) toast('<span>✓ "' + esc(q.title) + '" סומנה כבוצעה</span><button data-act="toastClose" aria-label="סגור">✕</button>', 2500); return; }
   const n = nextTask(doneId);
   if (!n) { const d0 = doneId ? findTask(doneId) : null; toast('<span>' + (d0 && d0.done ? '✓ "' + esc(d0.title) + '" סומנה כבוצעה. ' : '') + '🎉 סיימת את פעולות היום</span><button data-act="toastClose">✕</button>', 6000); return; }
@@ -559,6 +560,7 @@ function runRender() {
     : `<div class="opt runmins">${mins.map(m => `<button class="${Run.total === m * 60 ? 'on' : ''}" data-act="runMins" data-m="${m}" ${Run.running ? 'disabled' : ''}>${m} ד׳</button>`).join('')}<button data-act="runMinsEdit" aria-label="זמן אחר" ${Run.running ? 'disabled' : ''}>✎</button></div>`}
     <div class="remind runrem" style="margin-top:14px">💬 ${esc(reminder())}</div>
     <div class="runwrap ${Run.ended ? 'end' : ''}" id="runWrap" style="--pp:${runPct()}"><svg class="rr" viewBox="0 0 120 120" aria-hidden="true"><circle class="rrbg" cx="60" cy="60" r="54"/><circle class="rrfg" cx="60" cy="60" r="54" pathLength="100"/></svg><div class="runtime ${Run.ended ? 'end' : ''}" id="runTime">${mmss(Run.left)}</div></div>
+    ${Run.brk ? "" : '<div class="spot"><a class="btn ghost" href="' + esc(spotUrl()) + '" target="_blank" rel="noopener">🎧 מוזיקה בספוטיפיי</a><button type="button" class="iconbtn" data-act="spotSet" aria-label="קישור לפלייליסט שלי">✎</button></div>'}
     ${Run.ended ? `<div class="sub" style="text-align:center">${Run.brk ? 'ההפסקה נגמרה' : 'הזמן נגמר. איך הלך?'}</div>` : ''}
     <div class="grid2">
       ${Run.ended ? (Run.brk ? '<button class="btn" data-act="runNext">חזרה לעבודה</button>' : '<button class="btn" data-act="runDone">✓ סיימתי</button><button class="btn ghost" data-act="runMore">עוד 5 דקות</button>' + (Run.pomo ? '<button class="btn ghost" data-act="runBreakMin" data-m="5" data-l="🍅 הפסקת פומודורו">☕ הפסקה 5 דקות</button>' : ''))
@@ -568,6 +570,7 @@ function runRender() {
   const si = $('#runStep'); if (si) si.oninput = () => { t.first = si.value; Store.save(); };
   const rc = $('#runCustom'); if (rc) { rc.focus(); rc.select(); rc.onkeydown = ev => { if (ev.key === 'Enter') A.runMinsSet(); }; }
 }
+const spotUrl = () => localStorage.getItem("doit-spotify") || "https://open.spotify.com";
 const runPct = () => Run.total ? Math.max(0, Math.min(100, Math.round((1 - Run.left / Run.total) * 1000) / 10)) : 0;
 function runLight() { const w = $('#runWrap'), r = $('#run'); if (w) w.style.setProperty('--pp', runPct()); if (r) r.style.setProperty('--rp', (runPct() / 100).toFixed(3)); }
 function runTick() {
@@ -614,7 +617,7 @@ function ownerOpts(sel) { // "belongs to": no project, or a project
 function projPicker(form) {
   const sel = form.owner, btn = form.querySelector('#projBtn');
   const label = v => { const p = v && D().projects.find(x => 'p:' + x.id === v); return p ? '📁 ' + esc(p.title) : 'בחר פרויקט...'; };
-  const sync = () => { const v = sel.value; sel.innerHTML = ownerOpts(v).replace('>ללא פרויקט<', '>בחר פרויקט...<'); sel.value = v; btn.innerHTML = '<span>' + label(sel.value) + '</span><span class="ppar">▾</span>'; };
+  const sync = () => { const v = sel.value; sel.innerHTML = ownerOpts(v).replace('>ללא פרויקט<', '>בחר פרויקט...<'); sel.value = v; btn.innerHTML = '<span><small class="ppl">פרויקט:</small> ' + label(sel.value) + '</span><span class="ppar">▾</span>'; };
   const old = document.getElementById('pp'); if (old) old.remove();
   const el = document.createElement('div'); el.id = 'pp'; el.className = 'pp'; document.body.appendChild(el);
   const row = (p, sub) => '<div class="ppr' + (sub ? ' psub' : '') + (sel.value === 'p:' + p.id ? ' on' : '') + '" data-v="p:' + p.id + '" data-id="' + p.id + '"><span class="ppg" title="גרור">⠿</span><span class="ppt">' + (sub ? '↳ ' : '') + '📁 ' + esc(p.title) + '</span></div>';
@@ -2668,10 +2671,10 @@ function taskForm(id, presetDate, presetProject, preset) {
    <label>מה לעשות (פעולה אחת, ברורה ומוחשית)</label><input name="title" required value="${esc(t.title)}" autofocus autocomplete="off">
    <div id="clHint" class="clarity">${id ? '' : clarityHTML('', true)}</div>
    <label>מתי?</label>
-   <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';document.getElementById('dateOther').hidden=true;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}<button type="button" id="dateOtherBtn" class="${otherDate ? 'on' : ''}" onclick="document.getElementById('dateOther').hidden=false;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');const i=this.closest('form').elements.date;i.focus();try{i.showPicker()}catch(e){}">📅 תאריך אחר</button></div>
-   <div id="dateOther" ${otherDate ? '' : 'hidden'}><input type="date" name="date" value="${t.date || ''}"></div>
-   <label>פרויקט</label><button type="button" id="projBtn" class="projbtn"></button><select name="owner" required class="selhid" tabindex="-1" aria-hidden="true">${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
-   <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
+   <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';document.getElementById('dateOtherBtn').textContent='📅 תאריך אחר';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}<button type="button" id="dateOtherBtn" class="${otherDate ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');const i=this.closest('form').elements.date;i.focus();try{i.showPicker()}catch(e){}">${otherDate ? '📅 ' + shortDate(t.date) : '📅 תאריך אחר'}</button></div>
+   <div id="dateOther" class="selhid"><input type="date" name="date" value="${t.date || ''}" tabindex="-1" onchange="const b=document.getElementById('dateOtherBtn');if(this.value)b.textContent='📅 '+this.value.split('-').reverse().slice(0,2).join('/')"></div>
+   <button type="button" id="projBtn" class="projbtn"></button><select name="owner" required class="selhid" tabindex="-1" aria-hidden="true">${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
+   <label>תיאור (אופציונלי)</label><textarea name="notes" rows="1" style="min-height:46px;overflow:hidden" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" onfocus="this.oninput()" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
    <details class="moreopts"><summary>אפשרויות נוספות</summary>
    <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
    <label>שעת התחלה קבועה (עוגן, אופציונלי)</label><input type="time" name="start" value="${t.start || ''}" oninput="document.getElementById('leadBox').hidden=!this.value">
@@ -2712,7 +2715,7 @@ function taskForm(id, presetDate, presetProject, preset) {
   document.addEventListener('paste', onPaste);
   // Clarity gate: new tasks (or a changed title) must be confirmed with "זה ברור" before they are saved.
   const form = $('#f'), origTitle = id ? t.title : null;
-  projPicker(form);
+  projPicker(form); if (form.notes.value) form.notes.oninput();
   form.owner.addEventListener('change', () => { // "＋ פעולה / פרויקט חדש" creates it on the spot and selects it
     const sel = form.owner, v = sel.value; if (v !== '__new__') return;
     const made = newProject();
@@ -3418,6 +3421,7 @@ const A = {
   nextIdea: () => { Run.idea = pickIdea(Run.idea); runRender(); },
   ideaDel: e => { D().breakIdeas = D().breakIdeas.filter(x => x.id !== e.id); Store.save(); render(); },
   undoNest: () => { const u = RDrag.undoNest; if (!u) return; const p = findTask(u.pid); if (p) p.subs = (p.subs || []).filter(x => x.id !== u.task.id); if (!D().tasks.some(x => x.id === u.task.id)) D().tasks.push(u.task); RDrag.undoNest = null; Store.save(); render(); toast('<span>↩ הפעולה חזרה למקומה</span>', 2500); },
+  spotSet: () => { const v = prompt("קישור לפלייליסט בספוטיפיי (ריק = דף הבית של ספוטיפיי)", localStorage.getItem("doit-spotify") || ""); if (v === null) return; const u = v.trim(); if (u && !/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(u)) return toast("<span>הקישור צריך להתחיל ב-https://open.spotify.com</span>", 3500); if (u) localStorage.setItem("doit-spotify", u); else localStorage.removeItem("doit-spotify"); runRender(); },
   undoMove: e => { const u = RDrag.undo; if (u && u.id === e.id) { const t = findTask(e.id); if (t) { t.date = u.date; Store.save(); } } $('#toast').hidden = true; render(); },
   setQuad: e => {
     if (!e.id) { const f = $('#f'), same = f.quad.value === e.q; f.quad.value = same ? '' : e.q; $('#quadBox').innerHTML = quadChips('', f.quad.value, ''); return; } // inside a form: just remember the choice
