@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.6-projdrag'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.7-projlist'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -606,7 +606,61 @@ const jobState = j => {
 const syncJob = j => D().tasks.forEach(t => { if (t.jobId === j.id) t.projectId = j.projectId; }); // an action always carries its task's project
 function ownerOpts(sel) { // "belongs to": no project, or a project
   const opt = (v, l) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${l}</option>`;
-  return opt('', 'ללא פרויקט') + D().projects.map(p => opt('p:' + p.id, '📁 ' + esc(p.title))).join('') + '<option value="__new__">＋ פרויקט חדש...</option>';
+  const top = D().projects.filter(p => !p.parentId || !D().projects.some(x => x.id === p.parentId)); // sub-projects are listed right under their parent
+  const rows = top.map(p => opt('p:' + p.id, '📁 ' + esc(p.title)) + pmKids(p).map(k => opt('p:' + k.id, '   ↳ 📁 ' + esc(k.title))).join('')).join('');
+  return opt('', 'ללא פרויקט') + rows + '<option value="__new__">＋ פרויקט חדש...</option>';
+}
+// Project picker for the action form: a tree (sub-projects under their parent); drag a project by its grip onto another to nest it
+function projPicker(form) {
+  const sel = form.owner, btn = form.querySelector('#projBtn');
+  const label = v => { const p = v && D().projects.find(x => 'p:' + x.id === v); return p ? '📁 ' + esc(p.title) : 'בחר פרויקט...'; };
+  const sync = () => { const v = sel.value; sel.innerHTML = ownerOpts(v).replace('>ללא פרויקט<', '>בחר פרויקט...<'); sel.value = v; btn.innerHTML = '<span>' + label(sel.value) + '</span><span class="ppar">▾</span>'; };
+  const old = document.getElementById('pp'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'pp'; el.className = 'pp'; document.body.appendChild(el);
+  const row = (p, sub) => '<div class="ppr' + (sub ? ' psub' : '') + (sel.value === 'p:' + p.id ? ' on' : '') + '" data-v="p:' + p.id + '" data-id="' + p.id + '"><span class="ppg" title="גרור">⠿</span><span class="ppt">' + (sub ? '↳ ' : '') + '📁 ' + esc(p.title) + '</span></div>';
+  const draw = () => {
+    const ps = D().projects, top = ps.filter(p => !p.parentId || !ps.some(x => x.id === p.parentId));
+    el.innerHTML = '<div class="ppbox"><div class="pphd"><b>בחירת פרויקט</b><button type="button" class="ppx" data-q="1" aria-label="סגור">✕</button></div>'
+      + '<div class="ppnote">לחיצה בוחרת פרויקט. גרירה של ⠿ אל פרויקט אחר הופכת אותו לתת-פרויקט.</div>'
+      + '<div class="ppr ppzone" data-zone="top">⬆ שחרר כאן כדי להפוך לפרויקט ראשי</div>'
+      + '<div class="pplist"><div class="ppr' + (!sel.value ? ' on' : '') + '" data-v=""><span class="ppt">ללא פרויקט</span></div>'
+      + top.map(p => row(p, false) + pmKids(p).map(k => row(k, true)).join('')).join('')
+      + '<div class="ppr ppnew" data-v="__new__"><span class="ppt">＋ פרויקט חדש...</span></div></div></div>';
+  };
+  const close = () => { el.remove(); };
+  const choose = v => {
+    if (v === '__new__') { const made = newProject(); if (!made) return; v = 'p:' + made.id; }
+    sel.value = v; if (sel.value !== v) { sync(); sel.value = v; } sync(); close(); sel.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('[data-q]')) return close();
+    if (e.target.closest('.ppg') || e.target.closest('.ppzone')) return;
+    const r = e.target.closest('.ppr[data-v]'); if (r) choose(r.dataset.v);
+  });
+  el.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.ppg'); if (!g) return; e.preventDefault();
+    const src = g.closest('.ppr'), cid = src.dataset.id, box = el.querySelector('.ppbox');
+    const ghost = document.createElement('div'); ghost.className = 'ppghost'; ghost.textContent = src.querySelector('.ppt').textContent; document.body.appendChild(ghost);
+    box.classList.add('dragging'); src.classList.add('src');
+    let over = null;
+    const at = (x, y) => { ghost.style.transform = 'translate(' + (x + 12) + 'px,' + (y - 18) + 'px)'; const h = document.elementFromPoint(x, y), r = h && h.closest('#pp .ppr'); const ok = r && r !== src && (r.dataset.zone || (r.dataset.id && r.dataset.id !== cid)) ? r : null; if (over !== ok) { if (over) over.classList.remove('over'); over = ok; if (ok) ok.classList.add('over'); } };
+    const mv = ev => at(ev.clientX, ev.clientY);
+    const up = ev => {
+      document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+      ghost.remove(); box.classList.remove('dragging'); src.classList.remove('src');
+      const tgt = ev.type === 'pointerup' ? over : null; if (over) over.classList.remove('over');
+      if (tgt) {
+        if (tgt.dataset.zone) { const c = D().projects.find(x => x.id === cid); if (c && c.parentId) { const prev = c.parentId; c.parentId = ''; Store.save(); render(); toast('<span>📁 <b>' + esc(c.title) + '</b> הוא עכשיו פרויקט ראשי</span><button class="btn ghost" data-act="undoProjNest" data-id="' + cid + '" data-p="' + prev + '">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>', 6000); } }
+        else projNest(cid, tgt.dataset.id);
+        sync(); draw();
+      }
+      RDragSuppress();
+    };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up); at(e.clientX, e.clientY);
+  });
+  draw(); sync();
+  btn.onclick = () => { el.classList.remove('hide'); if (!el.isConnected) document.body.appendChild(el); draw(); };
+  const RDragSuppress = () => { Drag.suppressClick = true; setTimeout(() => { Drag.suppressClick = false; }, 60); };
 }
 const projCard = t => '<div class="ucard mx" data-task="' + t.id + '" data-act="taskMenu" data-id="' + t.id + '"><div class="t">' + esc(t.title) + '</div><div class="meta">' + (t.date ? '<span>' + (t.date === TODAY() ? 'היום' : shortDate(t.date)) + '</span>' : '') + '</div></div>';
 const allSeg = () => '<div class="seg allseg"><button class="' + (state.allMode === 'list' ? 'on' : '') + '" data-act="allMode" data-m="list"><span class="ai">📋</span>רשימה</button><button class="' + (state.allMode === 'projects' ? 'on' : '') + '" data-act="allMode" data-m="projects"><span class="ai">📁</span>פרויקטים</button><button class="' + (state.allMode === 'prio' ? 'on' : '') + '" data-act="allMode" data-m="prio"><span class="ai">🧭</span>דחוף/חשוב</button>' + (featOn('tasksMatrix') ? '<button class="' + (state.allMode === 'matrix' ? 'on' : '') + '" data-act="allMode" data-m="matrix">▦ מטריצה</button>' : '') + '<button class="' + (state.allMode === 'done' ? 'on' : '') + '" data-act="allMode" data-m="done"><span class="ai">✅</span>בוצע</button></div>';
@@ -2616,7 +2670,7 @@ function taskForm(id, presetDate, presetProject, preset) {
    <label>מתי?</label>
    <div class="opt" id="dateChips" style="margin-bottom:6px">${[['היום', TODAY()], ['מחר', addDays(TODAY(), 1)], ['ללא תאריך', '']].map(([l, v]) => `<button type="button" class="${(t.date || '') === v ? 'on' : ''}" onclick="const f=this.closest('form');f.elements.date.value='${v}';document.getElementById('dateOther').hidden=true;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}<button type="button" id="dateOtherBtn" class="${otherDate ? 'on' : ''}" onclick="document.getElementById('dateOther').hidden=false;this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');const i=this.closest('form').elements.date;i.focus();try{i.showPicker()}catch(e){}">📅 תאריך אחר</button></div>
    <div id="dateOther" ${otherDate ? '' : 'hidden'}><input type="date" name="date" value="${t.date || ''}"></div>
-   <label>פרויקט</label><select name="owner" required>${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
+   <label>פרויקט</label><button type="button" id="projBtn" class="projbtn"></button><select name="owner" required class="selhid" tabindex="-1" aria-hidden="true">${ownerOpts(t.projectId ? 'p:' + t.projectId : '').replace('>ללא פרויקט<', '>בחר פרויקט...<')}</select>
    <label>תיאור הפעולה (אופציונלי, באריכות)</label><textarea name="notes" rows="2" placeholder="פרטים: מה בדיוק, איפה, למי, מה צריך להיות מוכן">${esc(t.notes || '')}</textarea>
    <details class="moreopts"><summary>אפשרויות נוספות</summary>
    <label>📎 צילומי מסך (אפשר להדביק עם Ctrl+V)</label><div id="shotBox" class="shotbox" tabindex="0"></div><input type="file" id="shotFile" accept="image/*" multiple hidden>
@@ -2658,6 +2712,7 @@ function taskForm(id, presetDate, presetProject, preset) {
   document.addEventListener('paste', onPaste);
   // Clarity gate: new tasks (or a changed title) must be confirmed with "זה ברור" before they are saved.
   const form = $('#f'), origTitle = id ? t.title : null;
+  projPicker(form);
   form.owner.addEventListener('change', () => { // "＋ פעולה / פרויקט חדש" creates it on the spot and selects it
     const sel = form.owner, v = sel.value; if (v !== '__new__') return;
     const made = newProject();
