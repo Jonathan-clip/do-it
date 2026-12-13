@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-12.1-firebase'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-13.1-mantras'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -925,12 +925,25 @@ const fabClose = () => { const m = $('#fabmenu'); if (m) m.hidden = true; };
 document.addEventListener('click', e => { if (!e.target.closest) return; if (!e.target.closest('#fabmenu') && !e.target.closest('.fab')) fabClose(); });
 /* ---------- Morning mantra: one general task that opens the day (keeps the older breath* data keys) ---------- */
 let breathSnooze = false;
+const MANTRAS = [['assets/mantras/chesed-ron.mp3', 'יום של חסד ורון'], ['assets/mantras/new-morning.mp3', 'בוקר חדש']];
+const Mantra = { audio: null, i: -1 };
+const mantraBtns = () => '<div class="mantras">' + MANTRAS.map((m, i) => '<button class="iconbtn mantrabtn' + (Mantra.i === i ? ' on' : '') + '" data-act="mantraPlay" data-i="' + i + '">' + (Mantra.i === i ? '⏸' : '▶') + ' ' + m[1] + '</button>').join('') + '</div>';
+function mantraRefresh() { document.querySelectorAll('.mantras').forEach(el => { el.outerHTML = mantraBtns(); }); }
+function mantraPlay(i) {
+  if (Mantra.audio && Mantra.i === i) { Mantra.audio.pause(); Mantra.i = -1; mantraRefresh(); return; }
+  if (Mantra.audio) Mantra.audio.pause();
+  const a = Mantra.audio = new Audio(MANTRAS[i][0]); Mantra.i = i;
+  a.onended = () => { if (Mantra.audio === a) { Mantra.i = -1; mantraRefresh(); } };
+  a.onerror = () => { if (Mantra.audio === a) { Mantra.i = -1; mantraRefresh(); toast('<span>אי אפשר לנגן עכשיו (בדוק חיבור)</span>'); } };
+  a.play().catch(() => {}); mantraRefresh();
+}
+function mantraStop() { if (Mantra.audio) { Mantra.audio.pause(); Mantra.audio = null; Mantra.i = -1; } }
 const MANTRA_TASK = 'לשיר מנטרה שמכוונת את היום להצלחה';
 const breathOn = () => D().assist.breathMorning !== false;
 const breathDone = d => !!((D().assist.breathLog || {})[d]);
 function breathCard(d) {
   if (d !== TODAY() || !breathOn() || breathDone(d) || workedToday() || new Date().getHours() >= 14) return '';
-  return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div></div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
+  return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
 function breathSettingsCard() {
   const on = breathOn();
@@ -939,7 +952,7 @@ function breathSettingsCard() {
 }
 function breathOffer() {
   fo(TODAY()).breathAsked = true; Store.save(); // offered once a day; the card on the Today screen stays
-  sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p><div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
+  sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p>' + mantraBtns() + '<div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
 }
 /* ---------- Morning guided visualization: shown paragraph by paragraph, optional auto-advance and read-aloud ---------- */
 const VISUALIZATION = [
@@ -3419,7 +3432,8 @@ const A = {
   fabGo: () => { const a = ($('#fabmenu').dataset.a) || 'addTask'; fabClose(); if (A[a]) A[a]({}); },
   fabThought: () => { fabClose(); A.capture(); },
   breathLater: () => { breathSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
-  breathDone: () => { const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
+  mantraPlay: e => mantraPlay(+e.i),
+  breathDone: () => { mantraStop(); const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
   breathSet: e => { D().assist.breathMorning = e.v === '1'; Store.save(); render(); },
   visStart: () => visOpen(),
   visLater: () => { visualSnooze = true; closeSheet(); setTimeout(askMorning, 250); },

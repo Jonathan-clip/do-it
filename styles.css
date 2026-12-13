@@ -753,3 +753,8 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .pmsubrow.pmdrag,.pmcard.pmdrag{z-index:5;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .pmsubrow.pmbefore::before,.pmsubrow.pmafter::after,.pmcard.pmbefore::before,.pmcard.pmafter::after{content:"";position:absolute;inset-inline:0;height:3px;background:var(--brand);border-radius:3px}
 .pmsubrow.pmbefore::before,.pmcard.pmbefore::before{top:-4px}.pmsubrow.pmafter::after,.pmcard.pmafter::after{bottom:-4px}
+
+/* Morning mantra players */
+.mantras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mantrabtn { font-size: 14px; }
+.mantrabtn.on { background: var(--accent, #4f8cff); color: #fff; }
