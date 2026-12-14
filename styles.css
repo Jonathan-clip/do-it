@@ -798,3 +798,4 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .ppghost{position:fixed;left:0;top:0;z-index:9100;pointer-events:none;background:#0e7a9b;color:#fff;padding:8px 14px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .ppl{opacity:.6;font-size:13px;margin-inline-end:4px}
 .spot{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0}.spot .btn{text-decoration:none;flex:0 1 auto;padding:10px 16px}
+.lyr{margin:10px 0}.lyr summary{cursor:pointer;font-weight:600;color:var(--brand,#0e7a9b)}.lyrtxt{font-size:20px;line-height:2;text-align:center;margin-top:8px}

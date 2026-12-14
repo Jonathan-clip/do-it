@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-13.10-spotify'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-14.1-lyrics'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1013,12 +1013,14 @@ function mantraPlay(i) {
   a.play().catch(() => {}); mantraRefresh();
 }
 function mantraStop() { if (Mantra.audio) { Mantra.audio.pause(); Mantra.audio = null; Mantra.i = -1; } }
+const MANTRA_LYRICS = ["בּוֹקֶר חָדָשׁ מֵאִיר לִי פָּנִים,","אֲנִי נוֹשֵׁם אוֹר וְשִׂמְחָה מִבִּפְנִים.","הַיּוֹם הַזֶּה פָּתוּחַ, הַכֹּל אֶפְשָׁרִי,","אֲנִי שָׁקֵט, חָזָק וּמַאֲמִין בְּעַצְמִי.","כָּל צַעַד שֶׁלִּי מְדֻיָּק וְנָכוֹן,","אֲנִי יוֹצֵר לִי יוֹם שֶׁל חֶסֶד וָרוֹן."];
+const mantraLyrics = open => '<details class="lyr" ' + (open ? 'open' : '') + '><summary>📜 המילים</summary><div class="lyrtxt">' + MANTRA_LYRICS.map(esc).join('<br>') + '</div></details>';
 const MANTRA_TASK = 'לשיר מנטרה שמכוונת את היום להצלחה';
 const breathOn = () => D().assist.breathMorning !== false;
 const breathDone = d => !!((D().assist.breathLog || {})[d]);
 function breathCard(d) {
   if (d !== TODAY() || !breathOn() || breathDone(d) || workedToday() || new Date().getHours() >= 14) return '';
-  return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
+  return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + mantraLyrics(false) + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
 function breathSettingsCard() {
   const on = breathOn();
@@ -1027,7 +1029,7 @@ function breathSettingsCard() {
 }
 function breathOffer() {
   fo(TODAY()).breathAsked = true; Store.save(); // offered once a day; the card on the Today screen stays
-  sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p>' + mantraBtns() + '<div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
+  sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p>' + mantraBtns() + mantraLyrics(true) + '<div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
 }
 /* ---------- Morning guided visualization: shown paragraph by paragraph, optional auto-advance and read-aloud ---------- */
 const VISUALIZATION = [
