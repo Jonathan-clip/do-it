@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-14.1-lyrics'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-14.3-runedit'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -565,7 +565,7 @@ function runRender() {
     <div class="grid2">
       ${Run.ended ? (Run.brk ? '<button class="btn" data-act="runNext">חזרה לעבודה</button>' : '<button class="btn" data-act="runDone">✓ סיימתי</button><button class="btn ghost" data-act="runMore">עוד 5 דקות</button>' + (Run.pomo ? '<button class="btn ghost" data-act="runBreakMin" data-m="5" data-l="🍅 הפסקת פומודורו">☕ הפסקה 5 דקות</button>' : ''))
         : `<button class="btn" data-act="runToggle">${Run.running ? '⏸ השהה' : '◀ התחל'}</button>${Run.brk ? '<button class="btn ghost" data-act="runNext">דלג</button>' + (Run.rhythmId ? '<button class="btn ghost" data-act="rhythmDoneRun">✓ ' + ((D().rhythm.find(x => x.id === Run.rhythmId) || {}).kind === 'rest' ? 'כבר נחתי' : 'כבר אכלתי') + '</button>' : '') : '<button class="btn ghost" data-act="runDone">✓ סיימתי</button>'}`}
-      ${Run.brk ? '' : '<button class="btn ghost" data-act="stuck">🤝 נתקעתי</button>'}
+      ${Run.brk ? '' : '<button class="btn ghost" data-act="stuck">🤝 נתקעתי</button><button class="btn ghost" data-act="editTask" data-id="' + t.id + '">✎ ערוך משימה</button>'}
     </div></div>`;
   const si = $('#runStep'); if (si) si.oninput = () => { t.first = si.value; Store.save(); };
   const rc = $('#runCustom'); if (rc) { rc.focus(); rc.select(); rc.onkeydown = ev => { if (ev.key === 'Enter') A.runMinsSet(); }; }
@@ -1008,7 +1008,7 @@ function mantraPlay(i) {
   if (Mantra.audio && Mantra.i === i) { Mantra.audio.pause(); Mantra.i = -1; mantraRefresh(); return; }
   if (Mantra.audio) Mantra.audio.pause();
   const a = Mantra.audio = new Audio(MANTRAS[i][0]); Mantra.i = i;
-  a.onended = () => { if (Mantra.audio === a) { Mantra.i = -1; mantraRefresh(); } };
+  a.onended = () => { if (Mantra.audio === a) { Mantra.i = -1; mantraRefresh(); if (breathOn() && !breathDone(TODAY())) { A.breathDone(); toast('<span>✓ מנטרת הבוקר סומנה כבוצעה</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); } } };
   a.onerror = () => { if (Mantra.audio === a) { Mantra.i = -1; mantraRefresh(); toast('<span>אי אפשר לנגן עכשיו (בדוק חיבור)</span>'); } };
   a.play().catch(() => {}); mantraRefresh();
 }
@@ -2577,6 +2577,7 @@ const views = {
 };
 
 function render() {
+  if (state.runEditing && $('#sheet').hidden) { state.runEditing = null; if (!Run.brk && Run.id && findTask(Run.id) && !$('#run').hidden) setTimeout(runRender, 0); } // back from editing the action in the run screen: refresh it
   applyDesign(); applyFeatures();
   sweepPast();
   // A background re-render (sync status, timers) must not wipe what the user is typing: remember the changed fields of the current screen
@@ -3142,7 +3143,7 @@ const A = {
     if (t.done && t.projectId) { const pt = D().tasks.filter(x => x.projectId === t.projectId); if (pt.length >= 2 && pt.every(x => x.done)) celebrate(); }
   },
   toggleHabit: e => { const h = D().habits.find(x => x.id === e.id); if (h.log[e.date]) delete h.log[e.date]; else h.log[e.date] = true; Store.save(); state.pop = { id: e.id, date: e.date }; render(); },
-  editTask: e => taskForm(e.id), addTask: () => taskForm(),
+  editTask: e => { if (!$('#run').hidden && Run.id === e.id) state.runEditing = e.id; taskForm(e.id); }, addTask: () => taskForm(),
   habToTask: e => { const h = D().habits.find(x => x.id === e.id); taskForm(undefined, TODAY(), '', { title: h.task || h.title, energy: h.energy || 3, mins: h.mins || 15, visionId: h.visionId || '', repeat: 'd1' }); },
   focusEdit: () => focusSheet(state.date),
   morningSkipAll: () => { const f = fo(TODAY()); f.breathAsked = true; f.visualAsked = true; f.reviewAsked = true; f.askedAt = new Date().toISOString(); f.writeAsked = f.askedAt; Morning.active = false; Store.save(); closeSheet(); },
@@ -3538,7 +3539,7 @@ const A = {
   undoProjNest: e => { const c = D().projects.find(x => x.id === e.id); if (c) { c.parentId = e.p || ''; if (!e.p) delete c.parentId; Store.save(); render(); } $('#toast').hidden = true; },
   shotView: e => { const t = findTask(e.id); if (t && t.imgs && t.imgs[+e.i]) shotOpen(t.imgs[+e.i]); },
   mantraPlay: e => mantraPlay(+e.i),
-  breathDone: () => { mantraStop(); const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
+  breathDone: () => { mantraStop(); const a = D().assist; (a.breathLog = a.breathLog || {})[TODAY()] = new Date().toISOString(); const T = TODAY(), ti = '🎵 ' + MANTRA_TASK; if (!D().tasks.some(x => x.title === ti && x.doneAt === T)) D().tasks.push({ id: uid(), title: ti, date: T, done: true, doneAt: T, priority: 0, energy: 0, mins: 0, brainless: false, print: false, visionId: '', projectId: '', notes: '', subs: [] }); Store.save(); closeSheet(); render(); celebrate(); setTimeout(askMorning, 600); },
   breathSet: e => { D().assist.breathMorning = e.v === '1'; Store.save(); render(); },
   visStart: () => visOpen(),
   visLater: () => { visualSnooze = true; closeSheet(); setTimeout(askMorning, 250); },
