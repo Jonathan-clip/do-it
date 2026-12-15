@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-15.3-ppfix'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-15.4-bulk'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -3581,7 +3581,7 @@ const A = {
     runOpen(id);
   },
   runBreak: () => { $('#toast').hidden = true; runOpen(null, true, 10); },
-  fabMenu: e => { const m = $('#fabmenu'); if (!m.hidden) return fabClose(); m.dataset.a = e.a || 'addTask'; m.innerHTML = '<button class="fabopt" data-act="fabGo">＋ ' + (FAB_L[m.dataset.a] || 'חדש') + '</button><button class="fabopt" data-act="fabThought">💭 מה עולה לי עכשיו</button>' + (state.tab === 'today' ? (featOn('dayNote') ? '<button class="fabopt" data-act="fabNote">📝 פתק יומי</button>' : '') + (featOn('dayextras') ? '<button class="fabopt" data-act="fabBulk">📋 הזנה מרוכזת</button><button class="fabopt" data-act="fabPrint">🖨 הדפס את היום</button>' : '') : ''); m.hidden = false; },
+  fabMenu: e => { const m = $('#fabmenu'); if (!m.hidden) return fabClose(); m.dataset.a = e.a || 'addTask'; m.innerHTML = '<button class="fabopt" data-act="fabGo">＋ ' + (FAB_L[m.dataset.a] || 'חדש') + '</button><button class="fabopt" data-act="fabThought">💭 מה עולה לי עכשיו</button>' + (state.tab === 'today' ? (featOn('dayNote') ? '<button class="fabopt" data-act="fabNote">📝 פתק יומי</button>' : '') + '<button class="fabopt" data-act="fabBulk">📋 הזנה מרוכזת</button>' + (featOn('dayextras') ? '<button class="fabopt" data-act="fabPrint">🖨 הדפס את היום</button>' : '') : ''); m.hidden = false; },
   fabNote: () => { fabClose(); sheet('<h1>📝 פתק יומי</h1><textarea id="note" rows="8" placeholder="מחשבות, סיכום, דברים לזכור...">' + esc(D().notes[state.date] || '') + '</textarea><div class="actions"><button class="btn" data-act="close">סגור</button></div>'); },
   fabBulk: () => { fabClose(); A.addBulk({}); },
   fabPrint: () => { fabClose(); A.printDayAll({}); },
