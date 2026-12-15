@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-14.3-runedit'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-15.2-mantra'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -329,7 +329,7 @@ function knowOpen(id) {
     + '<button class="nmitem danger" data-act="knowDel" data-id="' + it.id + '"><span class="nmic">🗑</span>מחיקה</button></div>'
     + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
 }
-const MORE_TABS = ['week', 'know', 'diary', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
+const MORE_TABS = ['week', 'know', 'diary', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'eff', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
 const state = { tab: 'today', date: TODAY(), upStart: TODAY(), upDays: 14, upMode: 'three', upDay: TODAY(), up3: TODAY(), upWeek: TODAY(), upMonth: TODAY().slice(0, 7), upSel: TODAY(), taskFilter: 'open', allMode: 'list', jDate: TODAY(), openList: null, openProject: null, openJob: null, goalFilter: 'active', weekStart: weekStart(TODAY()) };
 try { if (D().assist && D().assist.homeTab === 'map') state.tab = 'map'; } catch (e) {}
 state.mode = (() => { try { const m = localStorage.getItem('doit-mode'); if (m === 'plan' || m === 'do') return m; } catch (e) {} return window.matchMedia && matchMedia('(max-width: 700px)').matches ? 'do' : 'plan'; })();
@@ -485,8 +485,15 @@ function tasksBlock(d, ts) {
     + (manual ? '<button class="lnk" data-act="resetOrder">↺ חזרה לסדר אוטומטי</button>' : '')
     + (hidden > 0 ? `<button class="btn ghost more3" data-act="toggleShowAll">הצג את כל הפעולות (${hidden} נוספות)</button>` : '');
 }
+// Execution order: an anchor (fixed start time) only joins once its time has come; the rest by quadrant: urgent+important, important, urgent, unclassified, neither
+function execList(d) {
+  const nm = toMin(nowHM()), rk = t => { const q = effQuad(t); return q ? ({ q1: 0, q2: 1, q3: 2, q4: 4 })[q] : 3; };
+  const all = tasksOn(d).filter(t => !t.done), due = t => t.start && toMin(t.start) <= nm;
+  const anchors = all.filter(due), rest = all.filter(t => !t.start), manual = rest.some(t => t.ord !== undefined);
+  return [...anchors, ...(manual ? rest : rest.map((t, i) => [t, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]))];
+}
 function nextTask(excludeId) { // the single suggestion after finishing: the MIT first, then by the current order
-  const T = TODAY(), f = focusOn(T), open = tasksOn(T).filter(t => !t.done && t.id !== excludeId);
+  const T = TODAY(), f = focusOn(T), open = execList(T).filter(t => t.id !== excludeId);
   return open.find(t => f.mitIds.includes(t.id)) || open[0] || null;
 }
 function toast(html, ms = 9000) {
@@ -579,6 +586,19 @@ function runTick() {
   if (Run.left <= 0) { clearInterval(Run.tick); Run.running = false; Run.ended = true; Run.mini = false; if (!Run.brk) { addWork(Run.total / 60); Work.skipId = Run.id; } runBeep(); runRender(); }
 }
 function runStartTimer() { Run.endAt = Date.now() + Run.left * 1000; Run.running = true; if (Run.brk) Run.brkStarted = true; clearInterval(Run.tick); Run.tick = setInterval(runTick, 250); runRender(); }
+/* Real time worked per task: counted only while a work timer runs (not breaks), the app is in use, and the user was active in the last 10 minutes. Saved on the task as `spent` (seconds). */
+const Track = { last: Date.now(), act: Date.now(), saved: 0 };
+['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => addEventListener(ev, () => { Track.act = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => {
+  const n = Date.now(), dt = Math.min(65, (n - Track.last) / 1000); Track.last = n;
+  if (!Run.running || Run.brk || !Run.id || n - Track.act > 600000) return;
+  const t = findTask(Run.id); if (!t) return;
+  if (!t.startedAt) t.startedAt = new Date().toISOString();
+  t.spent = Math.round(((t.spent || 0) + dt) * 10) / 10;
+  if (n - Track.saved > 30000) { Track.saved = n; Store.saveQuiet(); }
+}, 5000);
+const spentTxt = s => { const m = Math.round(s / 60); return m < 60 ? m + ' דק׳' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' ש׳'; };
+const spentChip = t => (t.spent || 0) >= 30 ? '<span class="chip" title="זמן עבודה בפועל' + (t.mins ? ' (הערכה: ' + t.mins + ' דק׳)' : '') + '">⏱ ' + spentTxt(t.spent) + '</span>' : '';
 function cheerSheet(id) {
   const c = id ? cheerAll().find(x => x.id === id) : null; if (id && !c) return;
   sheet(`<h1>${c ? '✏️ עריכת משפט' : '＋ משפט חדש'}</h1><form id="chForm"><textarea id="chText" rows="3" maxlength="240" placeholder="משפט שמחזק אותי" required>${esc(c ? c.text : '')}</textarea>
@@ -1027,6 +1047,7 @@ function breathSettingsCard() {
   return '<div class="card"><div class="t"><b>🎵 מנטרת בוקר</b></div><div class="sub">פותחת את הבוקר, לפני דמיון מודרך והמיקוד היומי</div>'
     + '<div class="dzpick"><button class="' + (on ? 'on' : '') + '" data-act="breathSet" data-v="1">פעיל</button><button class="' + (on ? '' : 'on') + '" data-act="breathSet" data-v="0">כבוי</button></div></div>';
 }
+function mantraSheet() { const dn = breathDone(TODAY()); sheet('<h1>🎵 מנטרת בוקר</h1><p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p>' + (dn ? '<div class="sub">✓ כבר סומנה היום. אפשר לשיר שוב מתי שרוצים.</div>' : '') + mantraBtns() + mantraLyrics(true) + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button>' + (dn ? '' : '<button class="btn" data-act="breathDone">✓ שרתי</button>') + '</div>'); }
 function breathOffer() {
   fo(TODAY()).breathAsked = true; Store.save(); // offered once a day; the card on the Today screen stays
   sheet('<h1>🎵 מנטרת בוקר</h1>' + morningBar('breath') + '<p style="font-size:17px;line-height:1.6">' + MANTRA_TASK + '.</p>' + mantraBtns() + mantraLyrics(true) + '<div class="actions"><button class="btn ghost" data-act="breathLater">אחר כך</button><button class="btn" data-act="breathDone">✓ שרתי</button></div>');
@@ -1212,7 +1233,7 @@ function todayDrawer(d) { // the secondary things of the day, quiet and closed, 
 }
 function doView() { // the day screen: one focus, one quiet list, no clutter
   const d = TODAY(), ts = tasksOn(d), open = ts.filter(t => !t.done), done = ts.length - open.length, cur = currentAction(), L0 = D().dayLog[dayKey()] || {};
-  const pct = ts.length ? Math.round(done / ts.length * 100) : 0, rest = open.filter(t => !cur || t.id !== cur.id), queue = rest.slice(0, 2), more = rest.length - queue.length;
+  const pct = ts.length ? Math.round(done / ts.length * 100) : 0, rest = execList(d).filter(t => !cur || t.id !== cur.id), queue = rest.slice(0, 2), more = rest.length - queue.length;
   const dayBtn = featOn('hours') ? (!L0.start && !L0.end ? '<button class="tdy-link" data-act="dayStart">◀ התחלתי יום</button>' : (L0.start && !L0.end ? '<button class="tdy-link" data-act="dayEnd">🌙 לילה טוב</button>' : '')) : '';
   const acct = '<button class="tdy-acct" data-act="account" aria-label="סנכרון וחשבון">' + (Cloud.status === 'ok' ? '☁️' : Cloud.status === 'syncing' ? '🔄' : Cloud.status === 'error' ? '⚠️' : '👤') + '</button>';
   const empty = ts.length === 0
@@ -1605,7 +1626,7 @@ function taskRow(t, showDate) {
     <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}">${t.done ? '✓' : ''}</button>
     <div class="grow" data-act="taskMenu" data-id="${t.id}">
       <div class="t">${hxMark(t)}${titleP(t)}</div>
-      <div class="meta">${(t.imgs || []).length ? '<span title="צילומי מסך">📎 ' + t.imgs.length + '</span>' : ''}${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
+      <div class="meta">${(t.imgs || []).length ? '<span title="צילומי מסך">📎 ' + t.imgs.length + '</span>' : ''}${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${spentChip(t)}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
     </div>${t.done ? '' : `<button class="playbtn" data-act="runStart" data-id="${t.id}" aria-label="התחל עכשיו">◀</button>`}</div>${subsHtml}</div>`;
 }
 function habitRow(h, d) {
@@ -1628,7 +1649,7 @@ function doneBoard() {
   const lbl = k => !k ? 'ללא תאריך' : k === T ? 'היום' : k === addDays(T, -1) ? 'אתמול' : longDate(k);
   return `<div class="top"><h1>כל הפעולות</h1></div>${allSeg()}
     <div class="sub" style="margin:6px 0">${n} פעולות שבוצעו, מהאחרון לראשון.</div>
-    ${keys.map(k => `<h2>${lbl(k)} (${by[k].length})</h2>${by[k].map(t => taskRow(t, false)).join('')}`).join('') || '<div class="empty">עוד לא בוצעו פעולות</div>'}`;
+    ${keys.map(k => { const sp = by[k].reduce((s, t) => s + (t.spent || 0), 0); return `<h2>${lbl(k)} (${by[k].length})${sp >= 60 ? ' · ⏱ ' + spentTxt(sp) : ''}</h2>${by[k].map(t => taskRow(t, false)).join('')}`; }).join('') ||'<div class="empty">עוד לא בוצעו פעולות</div>'}`;
 }
 function upCard(t, showDate) {
   const v = t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : '';
@@ -2427,6 +2448,8 @@ const views = {
       ${item('week', '🧭', 'חזון שבועי', 'תוצאות השבוע, סיכום ותכנון')}
       ${item('dayrewards', '🎁', 'תגמולים יומיים', `${D().dayRewards.length} תגמולים ברשימה`)}
       ${item('tasks', '✅', 'פעולות ופרויקטים', [D().tasks.filter(t => !t.done).length ? D().tasks.filter(t => !t.done).length + ' פעולות פתוחות' : '', D().projects.length ? D().projects.length + ' פרויקטים' : ''].filter(Boolean).join(' · ') || 'כל הפעולות במקום אחד')}
+      ${item0('mantra', '🎵', 'מנטרת בוקר', breathDone(TODAY()) ? 'שרת היום ✓ · אפשר לשיר שוב' : 'עוד לא שרת היום · לחץ לשיר')}
+      ${item0('eff', '⏱', 'יעילות', 'זמן בפועל מול הערכה, מיקוד והשעות החזקות שלי')}
       ${item0('know', '📚', 'המוח השני', D().knowledge.length ? D().knowledge.length + ' פריטים שמורים' : 'כל מה שחשוב לי, במקום אחד')}
       ${item('assistant', '🧠', 'עוזר התכנון שלי', `${D().topics.length} נושאים בזיכרון`)}
       ${featOn('vision') ? '<div class="tdy-sect">אישי</div>' : ''}
@@ -2442,6 +2465,34 @@ const views = {
       <div class="card row"><div class="grow"><div class="t">גיבוי לקובץ</div><div class="sub">שומר את כל הנתונים שבמכשיר הזה לקובץ</div></div><button class="iconbtn" data-act="exportData">⬇️ הורדה</button></div>
       </div>` : ''}
       <div class="tdy-item" data-act="account"><span class="ico">${lineIcon('☁️')}</span><div class="grow"><div class="t">כניסה וסנכרון</div><div class="meta">${Cloud.user ? esc(Cloud.user.email) : 'לא מחובר'}</div></div>${chev('l')}</div></div>`;
+  },
+  eff() {
+    const T = TODAY(), R = state.effR || 7, from = addDays(T, -(R - 1)), all = D().tasks;
+    const inR = all.filter(t => t.done && t.doneAt && t.doneAt >= from && t.doneAt <= T), tr = inR.filter(t => (t.spent || 0) >= 60), est = tr.filter(t => t.mins > 0);
+    const sumA = est.reduce((a, t) => a + t.spent, 0), sumE = est.reduce((a, t) => a + t.mins * 60, 0), ratio = sumE ? sumA / sumE : 0;
+    const plan = all.filter(t => t.date && t.date >= from && t.date <= T), planDone = plan.filter(t => t.done);
+    const mitDays = []; for (let i = 0; i < R; i++) { const d = addDays(T, -i), m = focusOn(d).mitId; if (m) mitDays.push(findTask(m)); }
+    const mitHit = mitDays.filter(t => t && t.done).length;
+    const tot = tr.reduce((a, t) => a + t.spent, 0), longest = tr.reduce((m, t) => !m || t.spent > m.spent ? t : m, null);
+    const pauses = inR.reduce((a, t) => a + (t.pauses || 0), 0), stuckN = inR.reduce((a, t) => a + (t.stuckN || 0), 0);
+    const hrs = new Array(24).fill(0); inR.forEach(t => { if (t.doneTime) hrs[new Date(t.doneTime).getHours()]++; }); const hMax = Math.max(...hrs), hSum = hrs.reduce((a, b) => a + b, 0);
+    const byQ = {}; tr.forEach(t => { const k = effQuad(t) || 'none'; byQ[k] = (byQ[k] || 0) + t.spent; });
+    const stat = (n, l) => '<div class="momstat"><b>' + n + '</b><span>' + l + '</span></div>';
+    const bar = (w, c) => '<div style="height:8px;border-radius:4px;background:var(--line,#ddd);margin-top:4px"><div style="height:100%;width:' + Math.round(w) + '%;border-radius:4px;background:' + (c || 'var(--accent)') + '"></div></div>';
+    const hint = !est.length ? '' : ratio > 1.15 ? 'בדרך כלל משימות לוקחות לך יותר ממה שהערכת. כשאתה מתכנן, כדאי להכפיל את ההערכה ב-' + ratio.toFixed(1) + '.' : ratio < 0.85 ? 'אתה מעריך בשמרנות: משימות נגמרות מהר יותר ממה שחשבת. אפשר לתכנן יותר ליום.' : 'ההערכות שלך מדויקות. כל הכבוד.';
+    const dev = est.slice().sort((a, b) => Math.abs(b.spent - b.mins * 60) - Math.abs(a.spent - a.mins * 60)).slice(0, 5);
+    const pk = hSum ? hrs.indexOf(hMax) : -1;
+    return `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">הזמן בפועל מול ההערכה</div><h1>יעילות</h1></div></header>
+      <div class="opt" style="margin-bottom:10px">${[7, 30].map(n => '<button class="' + (R === n ? 'on' : '') + '" data-act="effRange" data-n="' + n + '">' + n + ' ימים אחרונים</button>').join('')}</div>
+      ${tr.length ? '' : '<div class="empty">עוד אין מספיק נתונים. הזמן נמדד רק כשמתחילים משימה עם הכפתור "התחל" ומפעילים טיימר. אחרי כמה ימים המסך הזה יתמלא.</div>'}
+      <div class="momstats">${stat(est.length ? 'x' + ratio.toFixed(1) : '–', 'בפועל מול הערכה')}${stat(plan.length ? Math.round(planDone.length / plan.length * 100) + '%' : '–', 'מהמתוכנן בוצע')}${stat(tot ? spentTxt(tot) : '–', 'זמן עבודה נמדד')}</div>
+      ${hint ? '<div class="card"><div class="t">' + hint + '</div></div>' : ''}
+      <div class="tdy-cap">איכות מיקוד</div>
+      <div class="card"><div class="sub">${tr.length} משימות נמדדו${tr.length ? ' · ממוצע ' + spentTxt(tot / tr.length) : ''}</div>${longest ? '<div class="sub">הארוכה ביותר: ' + esc(longest.title) + ' (' + spentTxt(longest.spent) + ')</div>' : ''}<div class="sub">${pauses} השהיות · ${stuckN} פעמים "נתקעתי"${mitDays.length ? ' · "החשובה" בוצעה ב-' + mitHit + ' מתוך ' + mitDays.length + ' ימים' : ''}</div></div>
+      ${dev.length ? '<div class="tdy-cap">הפער הגדול ביותר בין הערכה למציאות</div>' + dev.map(t => '<div class="card"><div class="t">' + esc(t.title) + '</div><div class="sub">הערכת ' + t.mins + ' דק׳ · לקח ' + spentTxt(t.spent) + '</div>' + bar(Math.min(100, t.spent / (t.mins * 60) * 50), t.spent > t.mins * 60 ? 'var(--danger)' : 'var(--accent)') + '</div>').join('') : ''}
+      ${hSum ? '<div class="tdy-cap">באיזו שעה אני מסיים משימות</div><div class="card"><div style="display:flex;align-items:flex-end;gap:2px;height:70px;direction:ltr">' + hrs.map((n, h) => '<div title="' + h + ':00 · ' + n + '" style="flex:1;background:var(--accent);opacity:' + (n ? 1 : .15) + ';height:' + (n ? Math.max(8, n / hMax * 100) : 4) + '%"></div>').join('') + '</div><div style="display:flex;justify-content:space-between;direction:ltr" class="sub"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div><div class="sub">הכי הרבה סיימת בין ' + pk + ':00 ל-' + (pk + 1) + ':00. כדאי לשבץ אז את המשימות הקשות.</div></div>' : ''}
+      ${Object.keys(byQ).length ? '<div class="tdy-cap">לאן הולך הזמן</div><div class="card">' + Object.keys(byQ).sort().map(k => { const q = quadOf(k); return '<div class="sub" style="margin-top:6px">' + (q ? q[1] : 'לא סווג') + ' · ' + spentTxt(byQ[k]) + (tot ? ' (' + Math.round(byQ[k] / tot * 100) + '%)' : '') + '</div>' + bar(tot ? byQ[k] / tot * 100 : 0); }).join('') + '</div>' : ''}
+      <div class="sub" style="margin-top:14px;text-align:center">המטרה היא להכיר את הקצב שלך, לא לשפוט אותו.</div></div>`;
   },
   know() {
     const n = D().knowledge.length;
@@ -3132,7 +3183,7 @@ function printSel() {
 /* ---------- Events ---------- */
 const A = {
   toggleTask: e => {
-    const t = D().tasks.find(x => x.id === e.id); t.done = !t.done; t.doneAt = t.done ? TODAY() : '';
+    const t = D().tasks.find(x => x.id === e.id); t.done = !t.done; t.doneAt = t.done ? TODAY() : ''; t.doneTime = t.done ? new Date().toISOString() : '';
     if (t.repeat) {
       if (t.done && !t.spawned) { const n = { ...t, id: uid(), done: false, date: nextRepeatDate(t), spawned: '', subs: (t.subs || []).map(x => ({ ...x, id: uid(), done: false })) }; D().tasks.push(n); t.spawned = n.id; }
       else if (!t.done && t.spawned) { const n = D().tasks.find(x => x.id === t.spawned); if (n && !n.done) D().tasks = D().tasks.filter(x => x !== n); t.spawned = ''; }
@@ -3191,8 +3242,8 @@ const A = {
   taskMenu: e => menuSheet(e.id),
   uniqAdd: () => { const v = (($('#uniqText') || {}).value || '').trim(); if (!v) return; cheerAll().push({ id: uid(), cat: 'me', text: v }); Store.save(); energyHelp('judge'); },
   tmPrio: () => { const q = $('#tmQuad'); if (q) q.hidden = !q.hidden; },
-  dupTask: e => { const t = findTask(e.id); if (!t) return; const c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.done = false; c.doneAt = ''; (c.subs || []).forEach(x => { x.id = uid(); x.done = false; }); D().tasks.splice(D().tasks.indexOf(t) + 1, 0, c); Store.save(); closeSheet(); render(); A.taskMenu({ id: c.id }); toast('<span>✅ שוכפלה. אפשר לשנות תאריך או שם</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
-  menuDone: e => { const t = findTask(e.id); t.done = !t.done; t.doneAt = t.done ? TODAY() : ''; Store.save(); closeSheet(); render(); if (t.done && t.date === TODAY()) afterDone(t); },
+  dupTask: e => { const t = findTask(e.id); if (!t) return; const c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.done = false; c.doneAt = ''; c.doneTime = ''; delete c.spent; delete c.startedAt; delete c.pauses; delete c.stuckN; (c.subs || []).forEach(x => { x.id = uid(); x.done = false; }); D().tasks.splice(D().tasks.indexOf(t) + 1, 0, c); Store.save(); closeSheet(); render(); A.taskMenu({ id: c.id }); toast('<span>✅ שוכפלה. אפשר לשנות תאריך או שם</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
+  menuDone: e => { const t = findTask(e.id); t.done = !t.done; t.doneAt = t.done ? TODAY() : ''; t.doneTime = t.done ? new Date().toISOString() : ''; Store.save(); closeSheet(); render(); if (t.done && t.date === TODAY()) afterDone(t); },
   moveSheet: e => moveSheet(e.id),
   moveTo: e => { const t = findTask(e.id); deferTo(t, e.d === 'none' ? null : e.d); Store.save(); closeSheet(); render(); nudgeAny([t.id]); },
   moveCustom: e => { const v = $('#moveDate').value; if (!v) return; const t = findTask(e.id); deferTo(t, v); Store.save(); closeSheet(); render(); nudgeAny([t.id]); },
@@ -3236,7 +3287,8 @@ const A = {
   knowColDelYes: e => { D().kcols = D().kcols.filter(x => x.id !== e.id); D().knowledge.forEach(i => { i.cols = (i.cols || []).filter(c => c !== e.id); }); state.kCol = ''; Store.save(); closeSheet(); render(); },
   winDel: e => { const J = jSet(e.d); J.wins = J.wins.filter(w => w.id !== e.id); Store.save(); render(); },
   jWinDel: e => { const J = jSet(state.jDate); J.wins = J.wins.filter(w => w.id !== e.id); Store.save(); render(); },
-  goTab: e => { closeSheet(); state.pmIsle = null; state.tab = e.t; state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
+  effRange: e => { state.effR = +e.n; render(); },
+  goTab: e => { if (e.t === 'mantra') return mantraSheet(); closeSheet(); state.pmIsle = null; state.tab = e.t; state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
   addProject: () => projectForm(),
   openProject: e => { state.openProject = e.id; render(); window.scrollTo(0, 0); },
   backProjects: () => { state.openProject = null; state.openJob = null; render(); },
@@ -3555,7 +3607,7 @@ const A = {
   runMinsEdit: () => { if (Run.running) return; Run.edit = true; runRender(); },
   runMinsSet: () => { const v = Math.max(1, Math.min(600, Math.round(+($('#runCustom') || {}).value || 0))); Run.edit = false; if (v) Run.total = Run.left = v * 60; runRender(); },
   runToggle: () => {
-    if (Run.running) { Run.left = Math.max(0, Math.round((Run.endAt - Date.now()) / 1000)); clearInterval(Run.tick); Run.running = false; runRender(); }
+    if (Run.running) { Run.left = Math.max(0, Math.round((Run.endAt - Date.now()) / 1000)); clearInterval(Run.tick); Run.running = false; const pt = !Run.brk && Run.id && findTask(Run.id); if (pt) { pt.pauses = (pt.pauses || 0) + 1; Store.saveQuiet(); } runRender(); }
     else runStartTimer();
   },
   runMore: () => { Run.ended = false; Run.total = Run.left = 300; runStartTimer(); },
@@ -3564,7 +3616,7 @@ const A = {
     if (t && !t.done) A.toggleTask({ id }); else showNext(id);
   },
   runNext: () => { if (Run.brk) { if (Run.brkStarted || Run.ended) finishBreak(); else runClose(); return; } const n = nextTask(Run.id); if (n) runOpen(n.id); else runClose(); },
-  stuck: () => stuckSheet(),
+  stuck: () => { const st = Run.id && findTask(Run.id); if (st) { st.stuckN = (st.stuckN || 0) + 1; Store.saveQuiet(); } stuckSheet(); },
   stuckClose: () => closeSheet(),
   stuckTwo: () => { closeSheet(); Run.ended = false; Run.total = Run.left = 120; runStartTimer(); },
   stuckEasy: e => { closeSheet(); runOpen(e.id); },
