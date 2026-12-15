@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-15.2-mantra'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-15.3-ppfix'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -639,7 +639,7 @@ function projPicker(form) {
   const label = v => { const p = v && D().projects.find(x => 'p:' + x.id === v); return p ? '📁 ' + esc(p.title) : 'בחר פרויקט...'; };
   const sync = () => { const v = sel.value; sel.innerHTML = ownerOpts(v).replace('>ללא פרויקט<', '>בחר פרויקט...<'); sel.value = v; btn.innerHTML = '<span><small class="ppl">פרויקט:</small> ' + label(sel.value) + '</span><span class="ppar">▾</span>'; };
   const old = document.getElementById('pp'); if (old) old.remove();
-  const el = document.createElement('div'); el.id = 'pp'; el.className = 'pp'; document.body.appendChild(el);
+  const el = document.createElement('div'); el.id = 'pp'; el.className = 'pp'; // attached only when the project button is pressed
   const row = (p, sub) => '<div class="ppr' + (sub ? ' psub' : '') + (sel.value === 'p:' + p.id ? ' on' : '') + '" data-v="p:' + p.id + '" data-id="' + p.id + '"><span class="ppg" title="גרור">⠿</span><span class="ppt">' + (sub ? '↳ ' : '') + '📁 ' + esc(p.title) + '</span></div>';
   const draw = () => {
     const ps = D().projects, top = ps.filter(p => !p.parentId || !ps.some(x => x.id === p.parentId));
