@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-15.4-bulk'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-15.5-bulkproj'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -3083,7 +3083,7 @@ function assignSheet(pid) {
 const bulkDateOpts = () => { const T = TODAY(); return [['היום', T], ['מחר', addDays(T, 1)], ['מחרתיים', addDays(T, 2)], ['ללא', null]]; };
 function bulkStart(project) {
   bulkProject = project || '';
-  sheet(`<h1>הזנת פעולות בבת אחת</h1><p class="sub">פעולה בכל שורה. בשלב הבא אשאל אותך מתי לשלב כל אחת וכמה אנרגיה היא דורשת.</p>
+  sheet(`<h1>הזנת פעולות בבת אחת</h1><p class="sub">פעולה בכל שורה. בשלב הבא תבחר לכל אחת מתי לשלב אותה ולאיזה פרויקט.</p>
    <div class="card" style="background:var(--soft)"><b>רשימה בכתב יד?</b>
     <div class="sub" style="margin:4px 0 8px">1. העתק את ההנחיה. 2. בצ'אט של Claude בטלפון הדבק אותה וצרף צילום של הרשימה. 3. העתק את התשובה וחזור לכאן.</div>
     <div class="opt"><button data-act="copyPrompt">📋 העתק הנחיה ל-Claude</button><button data-act="pasteClip">📥 הדבק מהלוח</button></div>
@@ -3094,20 +3094,20 @@ function bulkStart(project) {
 }
 function bulkRender(showMiss) {
   const dopts = bulkDateOpts(), old = $('#sheet .panel'), st = old ? old.scrollTop : 0;
-  sheet(`<h1>מתי ובאיזו אנרגיה?</h1>
-   <p class="sub">${bulk.length} פעולות. פעולות עם אנרגיה גבוהה יופיעו תמיד בתחילת היום.</p>
-   <label>פרויקט לכל הפעולות (אופציונלי)</label><select data-bulkproj="1">${projectOpts(bulkProject)}</select>
+  sheet(`<h1>מתי ולאיזה פרויקט?</h1>
+   <p class="sub">${bulk.length} פעולות.</p>
+   <label>פרויקט לכל הפעולות (אפשר לשנות לכל פעולה בנפרד)</label><select data-bulkproj="1">${projectOpts(bulkProject)}</select>
    <div class="sub">קבע תאריך לכולן:</div><div class="opt" style="margin:6px 0 12px">${dopts.map(([l], j) => `<button data-act="bulkAllDate" data-j="${j}">${l}</button>`).join('')}</div>
-   ${bulk.map((b, i) => `<div class="bulkrow ${showMiss && (b.date === undefined || !b.energy || !clrOk(b.title, b.clear) || !b.title.trim()) ? 'miss' : ''}">
+   ${bulk.map((b, i) => `<div class="bulkrow ${showMiss && (b.date === undefined || !clrOk(b.title, b.clear) || !b.title.trim()) ? 'miss' : ''}">
      <input data-bulktitle="${i}" value="${esc(b.title)}" style="font-weight:700" autocomplete="off">
      <div class="clarity" id="cl${i}">${clarityHTML(b.title)}</div>
      <button class="clearbtn ${b.clear ? 'on' : ''}" ${clarity(b.title).length ? '' : 'hidden'} data-act="bulkClear" data-i="${i}">${b.clear ? '✅ זה ברור' : '☐ זה ברור: ' + CLEAR_LABEL}</button>
      <label>מתי?</label><div class="opt">${dopts.map(([l, v], j) => `<button class="${b.date === v ? 'on' : ''}" data-act="bulkDate" data-i="${i}" data-j="${j}">${l}</button>`).join('')}<input type="date" style="width:auto" data-bulkdate="${i}" value="${b.date && !dopts.some(o => o[1] === b.date) ? b.date : ''}"></div>
-     <label>אנרגיה</label><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= b.energy ? 'on' : ''}" data-act="bulkStar" data-i="${i}" data-n="${n}">★</button>`).join('')}</div>
+     <label>פרויקט</label><select data-bulkrowproj="${i}">${projectOpts(b.proj)}</select>
      <label>משך (דקות)</label><div class="opt">${[5, 10, 15, 20, 30, 45, 60].map(m => `<button class="${b.mins === m ? 'on' : ''}" data-act="bulkMins" data-i="${i}" data-m="${m}">${m}</button>`).join('')}</div>
      <div class="opt" style="margin-top:8px"><button class="${b.brainless ? 'on' : ''}" data-act="bulkBrain" data-i="${i}">⚡ Brainless (פשוטה, אפשר להעיף ברגע)</button></div></div>`).join('')}
    ${bulk.length ? CLARITY_EX : ''}
-   ${showMiss ? '<div class="sub" style="color:var(--danger)">חסר תאריך, אנרגיה או אישור "זה ברור" בשורות המסומנות.</div>' : ''}
+   ${showMiss ? '<div class="sub" style="color:var(--danger)">חסר תאריך או אישור "זה ברור" בשורות המסומנות.</div>' : ''}
    <div class="actions"><button class="btn ghost" data-act="close">ביטול</button><button class="btn" data-act="bulkSave">הוסף ${bulk.length} פעולות</button></div>`);
   $('#sheet .panel').scrollTop = st;
 }
@@ -3661,17 +3661,16 @@ const A = {
   bulkNext: () => {
     const lines = $('#bulkText').value.split('\n').map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
     if (!lines.length) return;
-    bulk = lines.map(title => ({ title, date: undefined, energy: 0, mins: 15, brainless: false, clear: false })); bulkRender();
+    bulk = lines.map(title => ({ title, date: undefined, proj: bulkProject, energy: 3, mins: 15, brainless: false, clear: false })); bulkRender();
   },
   bulkAllDate: e => { const v = bulkDateOpts()[+e.j][1]; bulk.forEach(b => { b.date = v; }); bulkRender(); },
   bulkDate: e => { bulk[+e.i].date = bulkDateOpts()[+e.j][1]; bulkRender(); },
-  bulkStar: e => { bulk[+e.i].energy = +e.n; bulkRender(); },
-  bulkMins: e => { bulk[+e.i].mins = +e.m; bulkRender(); },
+    bulkMins: e => { bulk[+e.i].mins = +e.m; bulkRender(); },
   bulkClear: e => { const b = bulk[+e.i]; b.clear = !b.clear; bulkRender(); },
   bulkBrain: e => { bulk[+e.i].brainless = !bulk[+e.i].brainless; bulkRender(); },
   bulkSave: () => {
-    if (bulk.some(b => b.date === undefined || !b.energy || !clrOk(b.title, b.clear) || !b.title.trim())) return bulkRender(true);
-    const created = bulk.map(b => ({ id: uid(), done: false, title: b.title.trim(), date: b.date, priority: 0, visionId: '', notes: '', print: false, projectId: bulkProject, brainless: b.brainless, energy: b.energy, mins: b.mins, subs: [] }));
+    if (bulk.some(b => b.date === undefined || !clrOk(b.title, b.clear) || !b.title.trim())) return bulkRender(true);
+    const created = bulk.map(b => ({ id: uid(), done: false, title: b.title.trim(), date: b.date, priority: 0, visionId: '', notes: '', print: false, projectId: b.proj || '', brainless: b.brainless, energy: 3, mins: b.mins, subs: [] }));
     D().tasks.push(...created); bulk = []; resolveLong(created);
   },
   account: accountSheet,
@@ -3720,7 +3719,12 @@ document.addEventListener('change', ev => {
   if (ev.target.dataset && ev.target.dataset.bulkproj !== undefined) { // project for the whole bulk batch
     let v = ev.target.value;
     if (v === '__new__') { const p = newProject(); v = p ? p.id : ''; }
-    bulkProject = v; bulkRender(); return;
+    bulkProject = v; bulk.forEach(b => { b.proj = v; }); bulkRender(); return;
+  }
+  if (ev.target.dataset && ev.target.dataset.bulkrowproj !== undefined) { // project for a single bulk row
+    let v = ev.target.value;
+    if (v === '__new__') { const p = newProject(); v = p ? p.id : ''; }
+    bulk[+ev.target.dataset.bulkrowproj].proj = v; bulkRender(); return;
   }
   const od = ev.target.dataset && ev.target.dataset.orgdate;
   if (od !== undefined) { const t = findTask(od); if (t && ev.target.value) { deferTo(t, ev.target.value); Store.save(); render(); orgStep1(); } return; }
