@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-17.2-insight'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-18.1-timeline'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1895,6 +1895,7 @@ function pmDetail(p) {
     ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
     ${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
       : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
+    <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>${(p.tl && p.tl.length) ? projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : '<div class="sub">חלק את הפרויקט לשלבים לפי חודשים, וקשר לכל שלב פעולות.</div><div class="opt" style="margin:8px 0"><button data-act="tlAdd" data-p="' + p.id + '">＋ שלב ראשון בציר</button></div>'}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
     <div class="opt" style="margin:8px 0"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button>${p.parentId ? '' : `<button data-act="pmNewSub" data-id="${p.id}">📂 ＋ תת פרויקט</button>`}</div>
     <div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות. התקדמות תוצג כשיהיו</div>'}</div>
@@ -2514,8 +2515,13 @@ const views = {
     const cls = b => { const p = planProg(b); return p.n && p.d === p.n ? 'done' : p.d ? 'run' : ''; };
     const step = (b, s) => '<div class="pls ' + (planStepDone(s) ? 'on' : '') + '"><button class="check ' + (planStepDone(s) ? 'on' : '') + '" data-act="planTog" data-b="' + b.id + '" data-s="' + s.id + '">' + (planStepDone(s) ? '✓' : '') + '</button><div class="grow" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><div class="t">' + esc(s.title) + '</div></div>' + (s.m ? '<span class="chip">חודש ' + s.m + '</span>' : '') + (s.taskId ? '<span title="מקושר לפעולה">🔗</span>' : '') + '</div>';
     const tree = '<div class="plroot" data-act="planRootEdit">🎯 ' + esc(P.title) + '</div><div class="pltree">' + P.branches.map(b => { const p = planProg(b); return '<div class="plb ' + cls(b) + '"><div class="plbh"><span class="plic">' + esc(b.icon || '📌') + '</span><div class="grow" data-act="planBranchEdit" data-b="' + b.id + '"><b>' + esc(b.title) + '</b><div class="bar thin"><div style="width:' + p.pct + '%"></div></div></div><span class="sub">' + p.d + '/' + p.n + '</span>' + '<button class="chip" data-act="planIns" data-b="' + b.id + '" aria-label="תובנות">💡' + (insCount('b:' + b.id) || '') + '</button></div><div class="pls-list">' + b.steps.map(s => step(b, s)).join('') + '<button class="lnk" data-act="planStepEdit" data-b="' + b.id + '">＋ שלב</button></div></div>'; }).join('') + '</div><button class="btn ghost" style="width:100%" data-act="planBranchEdit">＋ ענף חדש</button>';
-    const line = '<div class="pltl">' + [1, 2, 3].map(m => { const it = P.branches.flatMap(b => b.steps.filter(s => s.m === m).map(s => [b, s])); return '<div class="plm"><div class="plmh"><b>חודש ' + m + '</b><span class="sub">' + planMonthLbl(P, m) + '</span></div>' + (it.map(([b, s]) => '<div class="plc ' + (planStepDone(s) ? 'on' : '') + '" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><span>' + esc(b.icon || '📌') + '</span> ' + esc(s.title) + '</div>').join('') || '<div class="sub">אין שלבים</div>') + '</div>'; }).join('<div class="plarr">◀</div>') + '</div>'
-      + (P.branches.some(b => b.steps.some(s => !s.m)) ? '<div class="tdy-cap">עוד לא שובצו לחודש</div>' + P.branches.flatMap(b => b.steps.filter(s => !s.m).map(s => '<div class="plc" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><span>' + esc(b.icon || '📌') + '</span> ' + esc(s.title) + '</div>')).join('') : '');
+    const pcol = ym => Math.max(1, Math.min(3, Math.floor((parse(ym + '-01') - parse(P.start)) / 864e5 / 30) + 1));
+    const prj = m => P.branches.flatMap(b => { const p = b.projectId && D().projects.find(x => x.id === b.projectId); return p ? (p.tl || []).filter(x => pcol(x.ym) === m).map(x => '<div class="plc ro ' + (tlDone(x) ? 'on' : '') + '" data-act="planOpenProj" data-id="' + p.id + '"><span>📁</span> ' + esc(x.title) + '</div>') : []; }).join('');
+    const chip = (b, s) => '<div class="plc ' + (planStepDone(s) ? 'on' : '') + '" data-tl="1" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><span>' + esc(b.icon || '📌') + '</span> ' + esc(s.title) + '</div>';
+    const un = P.branches.flatMap(b => b.steps.filter(s => !s.m).map(s => chip(b, s)));
+    const line = '<div data-scope="plan"><div class="pltl">' + [1, 2, 3].map(m => { const it = P.branches.flatMap(b => b.steps.filter(s => s.m === m).map(s => chip(b, s)));
+      return '<div class="plm" data-tlcol="' + m + '"><div class="plmh"><b>חודש ' + m + '</b><span class="sub">' + planMonthLbl(P, m) + '</span></div>' + (it.join('') + prj(m) || '<div class="sub">אין שלבים</div>') + '<button class="lnk" data-act="planColAdd" data-m="' + m + '" aria-label="הוסף שלב">＋</button></div>'; }).join('<div class="plarr">◀</div>') + '</div>'
+      + '<div class="plm plun" data-tlcol="0"><div class="plmh"><b>עוד לא שובצו לחודש</b><span class="sub">גרור לכאן כדי להוציא מחודש</span></div>' + un.join('') + '<button class="lnk" data-act="planColAdd" data-m="0">＋ שלב</button></div></div><div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>';
     return '<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">' + shortDate(P.start) + ' – ' + shortDate(addDays(P.start, 89)) + '</div><h1>תוכנית 3 חודשים</h1></div></header>'
       + '<div class="card"><div class="sub">התקדמות בשלבים · ' + dn + '/' + all.length + '</div><div class="bar thin"><div style="width:' + pct + '%"></div></div><div class="sub" style="margin-top:8px">הזמן שעבר · יום ' + el + ' מתוך 90</div><div class="bar thin"><div style="width:' + tp + '%;opacity:.45"></div></div></div>'
       + '<div class="opt" style="margin:10px 0">' + [['tree', '🌳 עץ'], ['line', '🗓 ציר זמן']].map(([k, l]) => '<button class="' + (V === k ? 'on' : '') + '" data-act="planV" data-v="' + k + '">' + l + '</button>').join('') + '</div>'
@@ -2884,16 +2890,67 @@ function planRootForm() {
 }
 function planBranchForm(bid) {
   const P = planGet(), b = bid ? planBranch(bid) : { icon: '📌', title: '' };
-  sheet('<h1>' + (bid ? 'עריכת ענף' : 'ענף חדש') + '</h1><form id="f"><label>אייקון (אימוג׳י)</label><input name="icon" maxlength="4" value="' + esc(b.icon) + '" style="width:80px;text-align:center"><label>שם הענף</label><input name="title" required value="' + esc(b.title) + '"><div class="actions">' + (bid ? '<button type="button" class="btn danger" data-act="planDelBranch" data-b="' + bid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
-  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), o = { icon: f.get('icon').trim() || '📌', title: f.get('title').trim() }; if (bid) Object.assign(b, o); else P.branches.push({ id: uid(), steps: [], ...o }); Store.save(); closeSheet(); render(); };
+  sheet('<h1>' + (bid ? 'עריכת ענף' : 'ענף חדש') + '</h1><form id="f"><label>אייקון (אימוג׳י)</label><input name="icon" maxlength="4" value="' + esc(b.icon) + '" style="width:80px;text-align:center"><label>שם הענף</label><input name="title" required value="' + esc(b.title) + '"><label>פרויקט מקושר (הציר שלו יופיע בציר התוכנית)</label><select name="projectId"><option value="">ללא</option>' + D().projects.map(p => '<option value="' + p.id + '"' + (b.projectId === p.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</select><div class="actions">' + (bid ? '<button type="button" class="btn danger" data-act="planDelBranch" data-b="' + bid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), o = { icon: f.get('icon').trim() || '📌', title: f.get('title').trim(), projectId: f.get('projectId') || '' }; if (bid) Object.assign(b, o); else P.branches.push({ id: uid(), steps: [], ...o }); Store.save(); closeSheet(); render(); };
 }
-function planStepForm(bid, sid) {
-  const b = planBranch(bid); if (!b) return; const s = sid ? planStep(bid, sid) : { title: '', m: 0 };
+function planStepForm(bid, sid, m0) {
+  const b = planBranch(bid); if (!b) return; const s = sid ? planStep(bid, sid) : { title: '', m: m0 || 0 };
   sheet('<h1>' + (sid ? 'עריכת שלב' : 'שלב חדש ב-' + esc(b.title)) + '</h1><form id="f"><label>מה השלב?</label><input name="title" required value="' + esc(s.title) + '"><label>באיזה חודש?</label><select name="m">' + [[0, 'לא נקבע'], [1, 'חודש 1'], [2, 'חודש 2'], [3, 'חודש 3']].map(([v, l]) => '<option value="' + v + '" ' + ((s.m || 0) === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>'
     + (sid && !s.taskId ? '<button type="button" class="btn ghost" style="width:100%;margin-top:10px" data-act="planTask" data-b="' + bid + '" data-s="' + sid + '">◀ צור מזה פעולה להיום</button>' : '') + (s.taskId ? '<div class="sub" style="margin-top:8px">🔗 מקושר לפעולה. סיום הפעולה מסמן את השלב.</div>' : '')
     + '<div class="actions">' + (sid ? '<button type="button" class="btn danger" data-act="planDelStep" data-b="' + bid + '" data-s="' + sid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
   $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), o = { title: f.get('title').trim(), m: +f.get('m') || 0 }; if (sid) Object.assign(s, o); else b.steps.push({ id: uid(), ...o }); Store.save(); closeSheet(); render(); };
 }
+/* ---------- Month timeline shared by the 3-month plan and by each project ---------- */
+const ymOf = d => (d || '').slice(0, 7);
+const ymAdd = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1; return y + '-' + String(m).padStart(2, '0'); };
+const ymLbl = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('he-IL', { month: 'long' }) + ' ' + String(y).slice(2); };
+const tlTasks = s => (s.taskIds || []).map(findTask).filter(Boolean);
+const tlDone = s => { const ts = tlTasks(s); return !!(s.done || (ts.length && ts.every(t => t.done))); };
+function tlCols(p) {
+  const s0 = ymOf(p.start || p.createdAt || TODAY()), ys = (p.tl || []).map(s => s.ym).filter(Boolean);
+  const a = [s0, ...ys].sort()[0]; let b = [ymAdd(s0, 2), p.due ? ymOf(p.due) : '', ...ys].filter(Boolean).sort().pop();
+  const out = []; for (let ym = a; ym <= b && out.length < 12; ym = ymAdd(ym, 1)) out.push(ym); return out;
+}
+function projTl(p) {
+  const cols = tlCols(p), T = ymOf(TODAY()), cl = ym => ym < cols[0] ? cols[0] : ym > cols[cols.length - 1] ? cols[cols.length - 1] : ym;
+  return '<div data-scope="proj:' + p.id + '"><div class="pltl proj">' + cols.map(ym => { const it = (p.tl || []).filter(x => cl(x.ym) === ym);
+    return '<div class="plm' + (ym === T ? ' now' : '') + '" data-tlcol="' + ym + '"><div class="plmh"><b>' + ymLbl(ym) + '</b></div>' + it.map(x => { const ts = tlTasks(x), d = ts.filter(t => t.done).length;
+      return '<div class="plc ' + (tlDone(x) ? 'on' : '') + '" data-tl="1" data-s="' + x.id + '" data-act="tlEdit" data-p="' + p.id + '">' + esc(x.title) + (ts.length ? ' <span class="sub">' + d + '/' + ts.length + '</span>' : '') + '</div>'; }).join('')
+      + '<button class="lnk" data-act="tlAdd" data-p="' + p.id + '" data-ym="' + ym + '" aria-label="הוסף שלב">＋</button></div>'; }).join('') + '</div></div>';
+}
+function tlForm(pid, sid, ym0) {
+  const p = D().projects.find(x => x.id === pid); if (!p) return; p.tl = p.tl || [];
+  const st = sid ? p.tl.find(x => x.id === sid) : { title: '', ym: ym0 || ymOf(TODAY()), taskIds: [] }; if (!st) return;
+  const cols = tlCols(p); if (!cols.includes(st.ym)) cols.push(st.ym); cols.sort();
+  const tasks = D().tasks.filter(t => t.projectId === pid && (!t.done || (st.taskIds || []).includes(t.id)));
+  sheet('<h1>' + (sid ? 'עריכת שלב' : 'שלב חדש בציר הזמן') + '</h1><form id="f"><label>מה השלב?</label><input name="title" required value="' + esc(st.title) + '"><label>באיזה חודש?</label><select name="ym">' + cols.map(c => '<option value="' + c + '"' + (c === st.ym ? ' selected' : '') + '>' + ymLbl(c) + '</option>').join('') + '</select>'
+    + (tasks.length ? '<label>פעולות של הפרויקט שמרכיבות את השלב</label><div class="tlpick">' + tasks.map(t => '<label class="tlpk"><input type="checkbox" name="task" value="' + t.id + '"' + ((st.taskIds || []).includes(t.id) ? ' checked' : '') + '> ' + esc(t.title) + (t.done ? ' ✓' : '') + '</label>').join('') + '</div>' : '')
+    + '<label>פעולות חדשות לשלב (שורה לכל פעולה, אופציונלי)</label><textarea name="newt" rows="2" placeholder="הן יתווספו לפרויקט"></textarea>'
+    + '<label class="tlpk"><input type="checkbox" name="done"' + (st.done ? ' checked' : '') + '> השלב הושלם (גם בלי פעולות)</label>'
+    + '<div class="actions">' + (sid ? '<button type="button" class="btn danger" data-act="tlDel" data-p="' + pid + '" data-s="' + sid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), ids = f.getAll('task');
+    (f.get('newt') || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(title => { const t = { id: uid(), title, date: '', done: false, priority: 0, energy: 3, mins: 15, brainless: false, print: false, visionId: '', projectId: pid, notes: '', subs: [] }; D().tasks.push(t); ids.push(t.id); });
+    const o = { title: f.get('title').trim(), ym: f.get('ym'), taskIds: ids, done: !!f.get('done') && !ids.length };
+    if (sid) Object.assign(st, o); else p.tl.push({ id: uid(), ...o }); Store.save(); closeSheet(); render(); };
+}
+(() => { // press-and-hold a step, then drag it to another month column (mouse or touch)
+  let st = null, block = 0;
+  const colAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('[data-tlcol]') : null; };
+  const clr = () => document.querySelectorAll('.plm.over').forEach(x => x.classList.remove('over'));
+  const mv = (x, y) => { st.g.style.left = (x - st.g.offsetWidth / 2) + 'px'; st.g.style.top = (y - 22) + 'px'; clr(); const c = colAt(x, y); if (c) c.classList.add('over'); };
+  const end = () => { if (st) { clearTimeout(st.timer); if (st.g) st.g.remove(); st.c.classList.remove('drag'); clr(); } st = null; };
+  document.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('.plc[data-tl]'); if (!c || (e.button || 0) > 0) return; end();
+    st = { c, x: e.clientX, y: e.clientY, on: false, timer: setTimeout(() => { if (!st) return; st.on = true; c.classList.add('drag'); const g = c.cloneNode(true); g.className = 'plc tlghost'; g.style.width = c.offsetWidth + 'px'; document.body.appendChild(g); st.g = g; mv(st.x, st.y); if (navigator.vibrate) navigator.vibrate(15); }, 280) }; });
+  document.addEventListener('pointermove', e => { if (!st) return; if (!st.on) { if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) end(); return; } st.x = e.clientX; st.y = e.clientY; mv(e.clientX, e.clientY); });
+  document.addEventListener('touchmove', e => { if (st && st.on) e.preventDefault(); }, { passive: false });
+  const up = e => { if (!st) return; if (!st.on) return end(); const col = colAt(e.clientX, e.clientY), d = st.c.dataset; end(); block = Date.now(); if (!col) return;
+    const box = col.closest('[data-scope]'), sc = box ? box.dataset.scope : '', key = col.dataset.tlcol;
+    if (sc === 'plan') { const s2 = planStep(d.b, d.s); if (s2) s2.m = +key; }
+    else if (sc.startsWith('proj:')) { const p = D().projects.find(x => x.id === sc.slice(5)), s2 = p && (p.tl || []).find(x => x.id === d.s); if (s2) s2.ym = key; }
+    Store.save(); render(); };
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', e => { if (st && st.on) up(e); else end(); });
+  document.addEventListener('click', e => { if (Date.now() - block < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 function visionForm(id) {
   const v = id ? D().visions.find(x => x.id === id) : { title: '', desc: '', area: '' };
   sheet(`<h1>${id ? 'עריכת חזון' : 'פריט חזון חדש'}</h1>
@@ -3345,7 +3402,11 @@ const A = {
   planV: e => { state.planV = e.v; render(); },
   planRootEdit: () => planRootForm(),
   planBranchEdit: e => planBranchForm(e.b),
-  planStepEdit: e => planStepForm(e.b, e.s),
+  planStepEdit: e => planStepForm(e.b, e.s, +e.m || 0),
+  planColAdd: e => sheet('<h1>שלב חדש · ' + (+e.m ? 'חודש ' + e.m : 'ללא חודש') + '</h1><div class="sub">באיזה ענף?</div><div class="nmlist">' + planGet().branches.map(b => '<button class="nmitem" data-act="planStepEdit" data-b="' + b.id + '" data-m="' + (+e.m || 0) + '"><span class="nmic">' + esc(b.icon || '📌') + '</span>' + esc(b.title) + '</button>').join('') + '</div><div class="actions"><button class="btn ghost" data-act="close">ביטול</button></div>'),
+  planOpenProj: e => { closeSheet(); state.tab = 'map'; state.pmOpen = e.id; render(); window.scrollTo(0, 0); },
+  tlAdd: e => tlForm(e.p, null, e.ym), tlEdit: e => tlForm(e.p, e.s),
+  tlDel: e => { const p = D().projects.find(x => x.id === e.p); if (p && confirm('למחוק את השלב?')) { p.tl = (p.tl || []).filter(x => x.id !== e.s); Store.save(); closeSheet(); render(); } },
   planDelBranch: e => { const P = planGet(); if (confirm('למחוק את הענף ואת כל השלבים שלו?')) { P.branches = P.branches.filter(b => b.id !== e.b); Store.save(); closeSheet(); render(); } },
   planDelStep: e => { const b = planBranch(e.b); if (b && confirm('למחוק את השלב?')) { b.steps = b.steps.filter(x => x.id !== e.s); Store.save(); closeSheet(); render(); } },
   planTask: e => { const s = planStep(e.b, e.s); if (!s) return; const t = { id: uid(), title: s.title, date: TODAY(), done: false, priority: 0, energy: 3, mins: 15, brainless: false, print: false, visionId: '', projectId: '', notes: '', subs: [] }; D().tasks.push(t); s.taskId = t.id; Store.save(); closeSheet(); render(); toast('<span>✅ נוצרה פעולה להיום. סיומה יסמן את השלב</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },

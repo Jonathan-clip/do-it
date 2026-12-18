@@ -821,3 +821,10 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .pls .chip{white-space:nowrap;font-size:11px;padding:2px 8px}
 .pls .grow{min-width:0}
 .kcol.on{background:var(--info-ink);color:#fff;border-color:transparent}.kcol.on span{color:#fff}
+.plc{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.plc.drag{opacity:.35}.plc.ro{background:transparent;border:1px dashed var(--line)}
+.tlghost{position:fixed;z-index:9999;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25);margin:0}
+.plm.over{outline:2px dashed var(--accent);outline-offset:-2px}.plm.now{border-color:var(--accent)}
+.pltl.proj{overflow-x:auto;padding-bottom:6px}.pltl.proj .plm{flex:0 0 140px}
+.plm .lnk{display:block;width:100%;text-align:center;margin-top:4px}.plun{margin-bottom:8px}
+.tlpick{max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.tlpk{display:flex;gap:8px;align-items:center;margin:6px 0}
