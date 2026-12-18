@@ -799,3 +799,25 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .ppl{opacity:.6;font-size:13px;margin-inline-end:4px}
 .spot{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0}.spot .btn{text-decoration:none;flex:0 1 auto;padding:10px 16px}
 .lyr{margin:10px 0}.lyr summary{cursor:pointer;font-weight:600;color:var(--brand,#0e7a9b)}.lyrtxt{font-size:20px;line-height:2;text-align:center;margin-top:8px}
+
+/* 3-month plan: tree + timeline */
+.plroot{background:var(--brand);color:var(--brand-ink);border-radius:16px;padding:12px 14px;font-weight:700;text-align:center;margin:8px 0;cursor:pointer}
+.pltree{position:relative;margin:0 22px 12px 0;padding-right:18px;border-right:3px solid var(--line)}
+.plb{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin:10px 0}
+.plb::before{content:'';position:absolute;right:-21px;top:24px;width:21px;border-top:3px solid var(--line)}
+.plb.run{border-color:var(--accent)}.plb.run::before{border-top-color:var(--accent)}
+.plb.done{border-color:var(--brand)}.plb.done::before{border-top-color:var(--brand)}
+.plbh{display:flex;align-items:center;gap:10px;cursor:pointer}
+.plic{font-size:24px}
+.pls-list{margin-top:8px;padding-right:10px;border-right:2px solid var(--line)}
+.pls{display:flex;align-items:center;gap:8px;padding:6px 0}
+.pls.on .t{text-decoration:line-through;color:var(--muted)}
+.pltl{display:flex;gap:4px;align-items:stretch;margin-bottom:12px}
+.plm{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.plmh{display:flex;flex-direction:column;margin-bottom:6px}
+.plc{font-size:13px;background:var(--soft);border-radius:8px;padding:6px 8px;margin:4px 0;word-break:break-word;cursor:pointer}
+.plc.on{opacity:.55;text-decoration:line-through}
+.plarr{align-self:center;color:var(--muted);font-size:12px}
+.pls .chip{white-space:nowrap;font-size:11px;padding:2px 8px}
+.pls .grow{min-width:0}
+.kcol.on{background:var(--info-ink);color:#fff;border-color:transparent}.kcol.on span{color:#fff}

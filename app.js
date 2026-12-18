@@ -1,9 +1,9 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-15.5-bulkproj'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-17.2-insight'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
-const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
+const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
 const TS_KEY = DEMO ? 'doit-demo-updated-v1' : 'doit-updated-v1';
 const SYNC_KEY = DEMO ? 'doit-demo-synced-v1' : 'doit-synced-v1';
 // v2 structure: a task that had subtasks becomes a "job" (task) and each subtask an action; every other old task is already an action.
@@ -29,7 +29,7 @@ function migrate2(d) {
   });
   d.tasks = keep; d.v = 2; return d;
 }
-const COLS = ['visions', 'tasks', 'habits', 'lists', 'goals', 'projects', 'jobs', 'rhythm', 'dayRewards', 'breakIdeas', 'cheers', 'topics', 'sessions', 'knowledge', 'kcols', 'diary'], MAPS = ['weeks', 'notes', 'journal', 'focus', 'org', 'rhythmLog', 'dayLog', 'review', 'visual', 'assist'];
+const COLS = ['visions', 'tasks', 'habits', 'lists', 'goals', 'projects', 'jobs', 'rhythm', 'dayRewards', 'breakIdeas', 'cheers', 'topics', 'sessions', 'knowledge', 'kcols', 'diary'], MAPS = ['weeks', 'notes', 'journal', 'focus', 'org', 'rhythmLog', 'dayLog', 'review', 'visual', 'assist', 'plan'];
 const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
 const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return h + ':' + str.length; };
 function itemHashes(d) { // one entry per collection item / per dated entry, so changes and deletions can be tracked
@@ -275,25 +275,38 @@ const kUrl = t => /^https?:\/\/\S+$/i.test((t || '').trim()) ? t.trim() : '';
 const kHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
 const kTitle = it => it.title || (it.url ? kHost(it.url) : (it.text || '').split('\n')[0].slice(0, 60)) || (it.file ? it.file.name : '') || 'ללא כותרת';
 const kColName = id => (D().kcols.find(c => c.id === id) || {}).name || '';
-const kType = it => it.file ? 'file' : it.img ? 'image' : it.url ? 'link' : 'note';
-const K_ICON = { link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>', note: '<path d="M6 4h9l4 4v12H6zM14 4v5h5M9 13h7M9 17h5"/>', image: '<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="M5 17l5-4 3 2.500 3-3 3 3.500"/>', file: '<path d="M7 3h7l4 4v14H7zM14 3v4h4"/>' };
+const kType = it => it.insight ? 'insight' : it.file ? 'file' : it.img ? 'image' : it.url ? 'link' : 'note';
+const K_ICON = { insight: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.700.600 1 1.300 1 2.100h5c0-.800.300-1.500 1-2.100A6 6 0 0 0 12 3z"/>', link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>', note: '<path d="M6 4h9l4 4v12H6zM14 4v5h5M9 13h7M9 17h5"/>', image: '<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="M5 17l5-4 3 2.500 3-3 3 3.500"/>', file: '<path d="M7 3h7l4 4v14H7zM14 3v4h4"/>' };
+const kLinkName = l => { if (!l) return ''; if (l[0] === 'p') { const p = D().projects.find(x => x.id === l.slice(2)); return p ? '📁 ' + p.title : ''; } const b = planBranch(l.slice(2)); return b ? (b.icon || '🌳') + ' ' + b.title : ''; };
+const insCount = l => D().knowledge.filter(i => i.insight && i.link === l).length;
 const kSearch = (q, col) => {
   const toks = (q || '').toLowerCase().split(/\s+/).filter(Boolean);
-  return D().knowledge.filter(it => (!col || (it.cols || []).includes(col)) && toks.every(t => ((it.title || '') + ' ' + (it.text || '') + ' ' + (it.url || '') + ' ' + (it.file ? it.file.name : '') + ' ' + (it.cols || []).map(kColName).join(' ')).toLowerCase().includes(t)))
+  return D().knowledge.filter(it => (!state.kIns || it.insight) && (!col || (it.cols || []).includes(col)) && toks.every(t => ((it.title || '') + ' ' + (it.text || '') + ' ' + (it.url || '') + ' ' + (it.file ? it.file.name : '') + ' ' + (it.cols || []).map(kColName).join(' ') + ' ' + kLinkName(it.link)).toLowerCase().includes(t)))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.at || '').localeCompare(a.at || ''));
 };
-const kRow = it => { const ty = kType(it), cn = (it.cols || []).map(kColName).filter(Boolean).join(' · '), sub = it.url ? kHost(it.url) : it.file ? it.file.name : (it.text || '').split('\n').slice(it.title ? 0 : 1).join(' ').slice(0, 70);
+const kRow = it => { const ty = kType(it), cn = [kLinkName(it.link)].concat((it.cols || []).map(kColName)).filter(Boolean).join(' · '), sub = it.url ? kHost(it.url) : it.file ? it.file.name : (it.text || '').split('\n').slice(it.title ? 0 : 1).join(' ').slice(0, 70);
   return '<div class="tdy-item" data-act="knowOpen" data-id="' + it.id + '"><span class="ico">' + (it.img ? '<img src="' + it.img + '" alt="" class="kthumb">' : lineSvg(K_ICON[ty])) + '</span><div class="grow"><div class="t">' + (it.pinned ? '📌 ' : '') + esc(kTitle(it)) + '</div><div class="meta">' + esc([sub, cn].filter(Boolean).join(' · ')) + '</div></div></div>'; };
 const kList = () => {
-  const q = (state.kq || '').trim(), col = state.kCol;
-  if (q || col) { const r = kSearch(q, col); return (col ? '<div class="tdy-cap tdy-next">' + esc(kColName(col)) + ' · <button class="tdy-link" data-act="knowCol" data-id="">הצג הכל</button>' + ' · <button class="tdy-link" data-act="knowColDel" data-id="' + col + '">מחק אוסף</button></div>' : '') + (r.length ? r.map(kRow).join('') : '<div class="empty">לא נמצא כלום. אפשר לשמור את זה עכשיו עם הכפתור למעלה.</div>'); }
+  const q = (state.kq || '').trim(), col = state.kCol, nIns = D().knowledge.filter(i => i.insight).length;
+  const insChip = nIns || state.kIns ? '<div class="kcols"><button class="kcol' + (state.kIns ? ' on' : '') + '" data-act="knowIns">💡 תובנות <span>' + nIns + '</span></button></div>' : '';
+  if (state.kIns || q || col) { const r = kSearch(q, col); return insChip + (col ? '<div class="tdy-cap tdy-next">' + esc(kColName(col)) + ' · <button class="tdy-link" data-act="knowCol" data-id="">הצג הכל</button>' + ' · <button class="tdy-link" data-act="knowColDel" data-id="' + col + '">מחק אוסף</button></div>' : '') + (r.length ? r.map(kRow).join('') : '<div class="empty">' + (state.kIns ? 'עדיין אין תובנות. הכפתור ＋ ← 💡 תובנה תופס אחת ברגע שהיא עולה.' : 'לא נמצא כלום. אפשר לשמור את זה עכשיו עם הכפתור למעלה.') + '</div>'); }
+  if (false) { const r = kSearch(q, col); return (col ? '<div class="tdy-cap tdy-next">' + esc(kColName(col)) + ' · <button class="tdy-link" data-act="knowCol" data-id="">הצג הכל</button>' + ' · <button class="tdy-link" data-act="knowColDel" data-id="' + col + '">מחק אוסף</button></div>' : '') + (r.length ? r.map(kRow).join('') : '<div class="empty">לא נמצא כלום. אפשר לשמור את זה עכשיו עם הכפתור למעלה.</div>'); }
   const all = D().knowledge.slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')), pins = all.filter(i => i.pinned).slice(0, 5), rest = all.filter(i => !i.pinned).slice(0, 10);
   if (!all.length) return '<div class="empty">עדיין ריק. שמור את הדבר הראשון שחשוב לך: קישור, משפט, תמונה.</div><div class="kcols" style="justify-content:center"><button class="kcol add" data-act="knowColNew">＋ אוסף</button></div>';
-  return (pins.length ? '<div class="tdy-sect">מוצמדים</div>' + pins.map(kRow).join('') : '')
+  return insChip + (pins.length ? '<div class="tdy-sect">מוצמדים</div>' + pins.map(kRow).join('') : '')
     + '<div class="tdy-sect">אוספים</div><div class="kcols">' + D().kcols.map(c => '<button class="kcol" data-act="knowCol" data-id="' + c.id + '">' + esc(c.name) + ' <span>' + D().knowledge.filter(i => (i.cols || []).includes(c.id)).length + '</span></button>').join('') + '<button class="kcol add" data-act="knowColNew">＋ אוסף</button></div>'
     + '<div class="tdy-sect">נשמר לאחרונה</div>' + rest.map(kRow).join('');
 };
+function insightCapture(id, link) {
+  const it = id ? D().knowledge.find(x => x.id === id) : { text: '', link: link || '' }; if (!it) return;
+  const opts = '<option value="">ללא קישור</option>' + (D().projects.length ? '<optgroup label="פרויקטים">' + D().projects.map(p => '<option value="p:' + p.id + '"' + (it.link === 'p:' + p.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</optgroup>' : '') + '<optgroup label="ענפי התוכנית">' + planGet().branches.map(b => '<option value="b:' + b.id + '"' + (it.link === 'b:' + b.id ? ' selected' : '') + '>' + esc((b.icon || '') + ' ' + b.title) + '</option>').join('') + '</optgroup>';
+  sheet('<h1>💡 ' + (id ? 'עריכת תובנה' : 'תובנה חדשה') + '</h1><form id="f"><textarea name="text" rows="4" required autofocus placeholder="מה הבנתי? משפט אחד מספיק">' + esc(it.text || '') + '</textarea><label>קשור ל… (אופציונלי)</label><select name="link">' + opts + '</select><div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), base = { text: f.get('text').trim(), link: f.get('link') || '', insight: true, title: '', url: '', img: '', file: null, cols: it.cols || [] }; if (!base.text) return;
+    if (id) Object.assign(it, base, { upd: new Date().toISOString() }); else D().knowledge.push({ id: uid(), at: new Date().toISOString(), pinned: false, ...base });
+    Store.save(); closeSheet(); render(); toast('<span>💡 התובנה נשמרה במוח השני</span>'); };
+}
 function knowCapture(id) {
+  if (id && (D().knowledge.find(x => x.id === id) || {}).insight) return insightCapture(id);
   const it = id ? D().knowledge.find(x => x.id === id) : { text: '', cols: state.kCol ? [state.kCol] : [] };
   state.kDraft = { img: it.img || '', file: it.file || null };
   sheet('<h1>' + (id ? 'עריכה' : 'שמור משהו') + '</h1><form id="f"><textarea name="text" rows="5" autofocus placeholder="הדבק קישור, כתוב משפט או פיסת מידע">' + esc(it.url || it.text || '') + '</textarea>'
@@ -329,7 +342,7 @@ function knowOpen(id) {
     + '<button class="nmitem danger" data-act="knowDel" data-id="' + it.id + '"><span class="nmic">🗑</span>מחיקה</button></div>'
     + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>');
 }
-const MORE_TABS = ['week', 'know', 'diary', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'eff', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
+const MORE_TABS = ['week', 'know', 'diary', 'momentum', 'wins', 'journal', 'rhythm', 'dayrewards', 'matrix', 'assistant', 'assistmem', 'eff', 'plan', 'tasks', 'projects', 'habits', 'goals', 'vision', 'lists'];
 const state = { tab: 'today', date: TODAY(), upStart: TODAY(), upDays: 14, upMode: 'three', upDay: TODAY(), up3: TODAY(), upWeek: TODAY(), upMonth: TODAY().slice(0, 7), upSel: TODAY(), taskFilter: 'open', allMode: 'list', jDate: TODAY(), openList: null, openProject: null, openJob: null, goalFilter: 'active', weekStart: weekStart(TODAY()) };
 try { if (D().assist && D().assist.homeTab === 'map') state.tab = 'map'; } catch (e) {}
 state.mode = (() => { try { const m = localStorage.getItem('doit-mode'); if (m === 'plan' || m === 'do') return m; } catch (e) {} return window.matchMedia && matchMedia('(max-width: 700px)').matches ? 'do' : 'plan'; })();
@@ -2449,6 +2462,7 @@ const views = {
       ${item('dayrewards', '🎁', 'תגמולים יומיים', `${D().dayRewards.length} תגמולים ברשימה`)}
       ${item('tasks', '✅', 'פעולות ופרויקטים', [D().tasks.filter(t => !t.done).length ? D().tasks.filter(t => !t.done).length + ' פעולות פתוחות' : '', D().projects.length ? D().projects.length + ' פרויקטים' : ''].filter(Boolean).join(' · ') || 'כל הפעולות במקום אחד')}
       ${item0('mantra', '🎵', 'מנטרת בוקר', breathDone(TODAY()) ? 'שרת היום ✓ · אפשר לשיר שוב' : 'עוד לא שרת היום · לחץ לשיר')}
+      ${item0('plan', '🌳', 'תוכנית 3 חודשים', planSub())}
       ${item0('eff', '⏱', 'יעילות', 'זמן בפועל מול הערכה, מיקוד והשעות החזקות שלי')}
       ${item0('know', '📚', 'המוח השני', D().knowledge.length ? D().knowledge.length + ' פריטים שמורים' : 'כל מה שחשוב לי, במקום אחד')}
       ${item('assistant', '🧠', 'עוזר התכנון שלי', `${D().topics.length} נושאים בזיכרון`)}
@@ -2493,6 +2507,19 @@ const views = {
       ${hSum ? '<div class="tdy-cap">באיזו שעה אני מסיים משימות</div><div class="card"><div style="display:flex;align-items:flex-end;gap:2px;height:70px;direction:ltr">' + hrs.map((n, h) => '<div title="' + h + ':00 · ' + n + '" style="flex:1;background:var(--accent);opacity:' + (n ? 1 : .15) + ';height:' + (n ? Math.max(8, n / hMax * 100) : 4) + '%"></div>').join('') + '</div><div style="display:flex;justify-content:space-between;direction:ltr" class="sub"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div><div class="sub">הכי הרבה סיימת בין ' + pk + ':00 ל-' + (pk + 1) + ':00. כדאי לשבץ אז את המשימות הקשות.</div></div>' : ''}
       ${Object.keys(byQ).length ? '<div class="tdy-cap">לאן הולך הזמן</div><div class="card">' + Object.keys(byQ).sort().map(k => { const q = quadOf(k); return '<div class="sub" style="margin-top:6px">' + (q ? q[1] : 'לא סווג') + ' · ' + spentTxt(byQ[k]) + (tot ? ' (' + Math.round(byQ[k] / tot * 100) + '%)' : '') + '</div>' + bar(tot ? byQ[k] / tot * 100 : 0); }).join('') + '</div>' : ''}
       <div class="sub" style="margin-top:14px;text-align:center">המטרה היא להכיר את הקצב שלך, לא לשפוט אותו.</div></div>`;
+  },
+  plan() {
+    const P = planGet(), V = state.planV || 'tree', all = P.branches.flatMap(b => b.steps), dn = all.filter(planStepDone).length, pct = all.length ? Math.round(dn / all.length * 100) : 0;
+    const el = Math.max(0, Math.min(90, Math.round((parse(TODAY()) - parse(P.start)) / 864e5))), tp = Math.round(el / 90 * 100);
+    const cls = b => { const p = planProg(b); return p.n && p.d === p.n ? 'done' : p.d ? 'run' : ''; };
+    const step = (b, s) => '<div class="pls ' + (planStepDone(s) ? 'on' : '') + '"><button class="check ' + (planStepDone(s) ? 'on' : '') + '" data-act="planTog" data-b="' + b.id + '" data-s="' + s.id + '">' + (planStepDone(s) ? '✓' : '') + '</button><div class="grow" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><div class="t">' + esc(s.title) + '</div></div>' + (s.m ? '<span class="chip">חודש ' + s.m + '</span>' : '') + (s.taskId ? '<span title="מקושר לפעולה">🔗</span>' : '') + '</div>';
+    const tree = '<div class="plroot" data-act="planRootEdit">🎯 ' + esc(P.title) + '</div><div class="pltree">' + P.branches.map(b => { const p = planProg(b); return '<div class="plb ' + cls(b) + '"><div class="plbh"><span class="plic">' + esc(b.icon || '📌') + '</span><div class="grow" data-act="planBranchEdit" data-b="' + b.id + '"><b>' + esc(b.title) + '</b><div class="bar thin"><div style="width:' + p.pct + '%"></div></div></div><span class="sub">' + p.d + '/' + p.n + '</span>' + '<button class="chip" data-act="planIns" data-b="' + b.id + '" aria-label="תובנות">💡' + (insCount('b:' + b.id) || '') + '</button></div><div class="pls-list">' + b.steps.map(s => step(b, s)).join('') + '<button class="lnk" data-act="planStepEdit" data-b="' + b.id + '">＋ שלב</button></div></div>'; }).join('') + '</div><button class="btn ghost" style="width:100%" data-act="planBranchEdit">＋ ענף חדש</button>';
+    const line = '<div class="pltl">' + [1, 2, 3].map(m => { const it = P.branches.flatMap(b => b.steps.filter(s => s.m === m).map(s => [b, s])); return '<div class="plm"><div class="plmh"><b>חודש ' + m + '</b><span class="sub">' + planMonthLbl(P, m) + '</span></div>' + (it.map(([b, s]) => '<div class="plc ' + (planStepDone(s) ? 'on' : '') + '" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><span>' + esc(b.icon || '📌') + '</span> ' + esc(s.title) + '</div>').join('') || '<div class="sub">אין שלבים</div>') + '</div>'; }).join('<div class="plarr">◀</div>') + '</div>'
+      + (P.branches.some(b => b.steps.some(s => !s.m)) ? '<div class="tdy-cap">עוד לא שובצו לחודש</div>' + P.branches.flatMap(b => b.steps.filter(s => !s.m).map(s => '<div class="plc" data-act="planStepEdit" data-b="' + b.id + '" data-s="' + s.id + '"><span>' + esc(b.icon || '📌') + '</span> ' + esc(s.title) + '</div>')).join('') : '');
+    return '<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">' + shortDate(P.start) + ' – ' + shortDate(addDays(P.start, 89)) + '</div><h1>תוכנית 3 חודשים</h1></div></header>'
+      + '<div class="card"><div class="sub">התקדמות בשלבים · ' + dn + '/' + all.length + '</div><div class="bar thin"><div style="width:' + pct + '%"></div></div><div class="sub" style="margin-top:8px">הזמן שעבר · יום ' + el + ' מתוך 90</div><div class="bar thin"><div style="width:' + tp + '%;opacity:.45"></div></div></div>'
+      + '<div class="opt" style="margin:10px 0">' + [['tree', '🌳 עץ'], ['line', '🗓 ציר זמן']].map(([k, l]) => '<button class="' + (V === k ? 'on' : '') + '" data-act="planV" data-v="' + k + '">' + l + '</button>').join('') + '</div>'
+      + (V === 'line' ? line : tree) + '</div>';
   },
   know() {
     const n = D().knowledge.length;
@@ -2791,15 +2818,12 @@ function taskForm(id, presetDate, presetProject, preset) {
   };
 }
 function habitForm(id) {
-  const h = id ? D().habits.find(x => x.id === id) : { title: '', task: '', mins: 10, energy: 2, days: [0, 1, 2, 3, 4, 5, 6], visionId: '' };
+  const h = id ? D().habits.find(x => x.id === id) : { title: '', task: '', mins: 10, energy: 3, days: [0, 1, 2, 3, 4, 5, 6], visionId: '' };
   const days = new Set(h.days), mo = [...new Set([5, 10, 15, h.mins || 10])].sort((a, b) => a - b);
   sheet(`<h1>${id ? 'עריכת הרגל' : 'הרגל חדש'}</h1>
   <form id="f"><label>שם ההרגל</label><input name="title" required value="${esc(h.title)}">
    <label>איזו פעולה ההרגל מייצר? (פעולה קונקרטית, עד 15 דקות)</label><input name="task" required value="${esc(h.task || '')}" autocomplete="off" placeholder="למשל: ללכת 15 דקות סביב הבלוק">
    <div id="htHint" class="clarity">${clarityHTML(h.task || '')}</div>
-   <label>כמה אנרגיה זה דורש? (1 = קל, 5 = הכי מאמץ)</label>
-   <div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= (h.energy || 0) ? 'on' : ''}" data-act="star" data-n="${n}">★</button>`).join('')}</div>
-   <input type="hidden" name="energy" value="${h.energy || 0}">
    <label>משך</label><select name="mins">${mo.map(m => `<option value="${m}" ${m == (h.mins || 10) ? 'selected' : ''}>${m} דקות</option>`).join('')}</select>
    <label>באילו ימים</label><div class="days">${DAYS.map((x, i) => `<button type="button" class="${days.has(i) ? 'on' : ''}" data-act="dayTog" data-d="${i}">${x}</button>`).join('')}</div>
    <label>קישור לחזון (אופציונלי)</label><select name="visionId">${visionOpts(h.visionId)}</select>
@@ -2809,7 +2833,7 @@ function habitForm(id) {
   $('#f').onsubmit = e => {
     e.preventDefault();
     const sel = [...document.querySelectorAll('.days .on')].map(b => +b.dataset.d), fd = new FormData(e.target);
-    const obj = { title: fd.get('title').trim(), task: fd.get('task').trim(), energy: +fd.get('energy'), mins: +fd.get('mins'), days: sel.length ? sel : [0, 1, 2, 3, 4, 5, 6], visionId: fd.get('visionId') || '' };
+    const obj = { title: fd.get('title').trim(), task: fd.get('task').trim(), energy: h.energy || 3, mins: +fd.get('mins'), days: sel.length ? sel : [0, 1, 2, 3, 4, 5, 6], visionId: fd.get('visionId') || '' };
     if (id) Object.assign(h, obj); else D().habits.push({ id: uid(), log: {}, ...obj });
     Store.save(); closeSheet(); render();
   };
@@ -2826,19 +2850,49 @@ function habBulkRender(showMiss) {
   const old = $('#sheet .panel'), st = old ? old.scrollTop : 0;
   sheet(`<h1>איזו פעולה כל הרגל מייצר?</h1>
    <p class="sub">${habBulk.length} הרגלים. כל הרגל הופך לפעולה קטנה וברורה בכל יום שנבחר.</p>
-   ${habBulk.map((b, i) => `<div class="bulkrow ${showMiss && (!b.task.trim() || !clrOk(b.task, b.clear) || !b.energy) ? 'miss' : ''}">
+   ${habBulk.map((b, i) => `<div class="bulkrow ${showMiss && (!b.task.trim() || !clrOk(b.task, b.clear)) ? 'miss' : ''}">
      <input data-habtitle="${i}" value="${esc(b.title)}" style="font-weight:700" autocomplete="off">
      <label>הפעולה שההרגל מייצר (פעולה קונקרטית)</label>
      <input data-habtask="${i}" value="${esc(b.task)}" autocomplete="off" placeholder="למשל: ללכת 15 דקות סביב הבלוק">
      <div class="clarity" id="hcl${i}">${clarityHTML(b.task)}</div>
      <button class="clearbtn ${b.clear ? 'on' : ''}" ${clarity(b.task).length ? '' : 'hidden'} data-act="habClear" data-i="${i}">${b.clear ? '✅ זה ברור' : '☐ זה ברור: ' + CLEAR_LABEL}</button>
      <label>באילו ימים</label><div class="days">${DAYS.map((x, d) => `<button type="button" class="${b.days.includes(d) ? 'on' : ''}" data-act="habDay" data-i="${i}" data-d="${d}">${x}</button>`).join('')}</div>
-     <label>אנרגיה</label><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= b.energy ? 'on' : ''}" data-act="habStar" data-i="${i}" data-n="${n}">★</button>`).join('')}</div>
      <label>משך (דקות)</label><div class="opt">${[5, 10, 15].map(m => `<button class="${b.mins === m ? 'on' : ''}" data-act="habMins" data-i="${i}" data-m="${m}">${m}</button>`).join('')}</div></div>`).join('')}
    ${CLARITY_EX}
-   ${showMiss ? '<div class="sub" style="color:var(--danger)">חסרה פעולה, אנרגיה או אישור "זה ברור" בשורות המסומנות.</div>' : ''}
+   ${showMiss ? '<div class="sub" style="color:var(--danger)">חסרה פעולה או אישור "זה ברור" בשורות המסומנות.</div>' : ''}
    <div class="actions"><button class="btn ghost" data-act="close">ביטול</button><button class="btn" data-act="habBulkSave">הוסף ${habBulk.length} הרגלים</button></div>`);
   $('#sheet .panel').scrollTop = st;
+}
+/* ---------- 3-month business plan: a tree of branches (areas) and steps, plus a month-by-month timeline ---------- */
+const planSub = () => { const P = planGet(), a = P.branches.flatMap(b => b.steps); return a.filter(planStepDone).length + '/' + a.length + ' שלבים · עץ וציר זמן'; };
+const planDefault = () => ({ title: 'שלושת החודשים הקרובים בעסק', start: TODAY(), branches: [
+  { id: 'b1', icon: '🎓', title: 'למידה וחיזוק מקצועי', steps: [{ id: 's1', title: 'לחזק את מקצועות האונליין שלי', m: 1 }, { id: 's2', title: 'לבחור נישה להתמקדות', m: 1 }] },
+  { id: 'b2', icon: '🤝', title: 'לקוחות', steps: [{ id: 's3', title: 'לרכוש לקוח ראשון', m: 2 }, { id: 's4', title: 'לבצע מידול ללקוח הראשון', m: 2 }, { id: 's5', title: 'לגייס לקוחות נוספים', m: 3 }] },
+  { id: 'b3', icon: '🎤', title: 'הרצאה על מה שלמדתי', steps: [{ id: 's6', title: 'להכין ולתת הרצאה על מה שלמדתי', m: 3 }] },
+  { id: 'b4', icon: '👥', title: 'צוות ואוטומציה', steps: [{ id: 's7', title: 'לגייס עובד', m: 3 }, { id: 's8', title: 'לבנות scraping', m: 3 }] },
+  { id: 'b5', icon: '🚀', title: 'צמיחה', steps: [{ id: 's9', title: 'גיוס מסיבי של לקוחות חדשים', m: 3 }] }] });
+function planGet() { const P = D().plan = D().plan || {}; if (!P.main) { P.main = planDefault(); Store.saveQuiet(); } return P.main; }
+const planStepDone = s => !!(s.done || (s.taskId && (findTask(s.taskId) || {}).done));
+const planProg = b => { const n = b.steps.length, d = b.steps.filter(planStepDone).length; return { n, d, pct: n ? Math.round(d / n * 100) : 0 }; };
+const planMonthLbl = (P, m) => shortDate(addDays(P.start, (m - 1) * 30)) + '–' + shortDate(addDays(P.start, m * 30 - 1));
+const planBranch = id => planGet().branches.find(b => b.id === id);
+const planStep = (bid, sid) => { const b = planBranch(bid); return b && b.steps.find(x => x.id === sid); };
+function planRootForm() {
+  const P = planGet();
+  sheet('<h1>🎯 התוכנית שלי</h1><form id="f"><label>שם התוכנית</label><input name="title" required value="' + esc(P.title) + '"><label>תאריך התחלה (3 החודשים נספרים משם)</label><input type="date" name="start" required value="' + esc(P.start) + '"><div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); P.title = f.get('title').trim() || P.title; P.start = f.get('start') || P.start; Store.save(); closeSheet(); render(); };
+}
+function planBranchForm(bid) {
+  const P = planGet(), b = bid ? planBranch(bid) : { icon: '📌', title: '' };
+  sheet('<h1>' + (bid ? 'עריכת ענף' : 'ענף חדש') + '</h1><form id="f"><label>אייקון (אימוג׳י)</label><input name="icon" maxlength="4" value="' + esc(b.icon) + '" style="width:80px;text-align:center"><label>שם הענף</label><input name="title" required value="' + esc(b.title) + '"><div class="actions">' + (bid ? '<button type="button" class="btn danger" data-act="planDelBranch" data-b="' + bid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), o = { icon: f.get('icon').trim() || '📌', title: f.get('title').trim() }; if (bid) Object.assign(b, o); else P.branches.push({ id: uid(), steps: [], ...o }); Store.save(); closeSheet(); render(); };
+}
+function planStepForm(bid, sid) {
+  const b = planBranch(bid); if (!b) return; const s = sid ? planStep(bid, sid) : { title: '', m: 0 };
+  sheet('<h1>' + (sid ? 'עריכת שלב' : 'שלב חדש ב-' + esc(b.title)) + '</h1><form id="f"><label>מה השלב?</label><input name="title" required value="' + esc(s.title) + '"><label>באיזה חודש?</label><select name="m">' + [[0, 'לא נקבע'], [1, 'חודש 1'], [2, 'חודש 2'], [3, 'חודש 3']].map(([v, l]) => '<option value="' + v + '" ' + ((s.m || 0) === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>'
+    + (sid && !s.taskId ? '<button type="button" class="btn ghost" style="width:100%;margin-top:10px" data-act="planTask" data-b="' + bid + '" data-s="' + sid + '">◀ צור מזה פעולה להיום</button>' : '') + (s.taskId ? '<div class="sub" style="margin-top:8px">🔗 מקושר לפעולה. סיום הפעולה מסמן את השלב.</div>' : '')
+    + '<div class="actions">' + (sid ? '<button type="button" class="btn danger" data-act="planDelStep" data-b="' + bid + '" data-s="' + sid + '">מחק</button>' : '') + '<button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), o = { title: f.get('title').trim(), m: +f.get('m') || 0 }; if (sid) Object.assign(s, o); else b.steps.push({ id: uid(), ...o }); Store.save(); closeSheet(); render(); };
 }
 function visionForm(id) {
   const v = id ? D().visions.find(x => x.id === id) : { title: '', desc: '', area: '' };
@@ -3287,6 +3341,14 @@ const A = {
   knowColDelYes: e => { D().kcols = D().kcols.filter(x => x.id !== e.id); D().knowledge.forEach(i => { i.cols = (i.cols || []).filter(c => c !== e.id); }); state.kCol = ''; Store.save(); closeSheet(); render(); },
   winDel: e => { const J = jSet(e.d); J.wins = J.wins.filter(w => w.id !== e.id); Store.save(); render(); },
   jWinDel: e => { const J = jSet(state.jDate); J.wins = J.wins.filter(w => w.id !== e.id); Store.save(); render(); },
+  planTog: e => { const s = planStep(e.b, e.s); if (!s) return; s.done = !s.done; Store.save(); render(); },
+  planV: e => { state.planV = e.v; render(); },
+  planRootEdit: () => planRootForm(),
+  planBranchEdit: e => planBranchForm(e.b),
+  planStepEdit: e => planStepForm(e.b, e.s),
+  planDelBranch: e => { const P = planGet(); if (confirm('למחוק את הענף ואת כל השלבים שלו?')) { P.branches = P.branches.filter(b => b.id !== e.b); Store.save(); closeSheet(); render(); } },
+  planDelStep: e => { const b = planBranch(e.b); if (b && confirm('למחוק את השלב?')) { b.steps = b.steps.filter(x => x.id !== e.s); Store.save(); closeSheet(); render(); } },
+  planTask: e => { const s = planStep(e.b, e.s); if (!s) return; const t = { id: uid(), title: s.title, date: TODAY(), done: false, priority: 0, energy: 3, mins: 15, brainless: false, print: false, visionId: '', projectId: '', notes: '', subs: [] }; D().tasks.push(t); s.taskId = t.id; Store.save(); closeSheet(); render(); toast('<span>✅ נוצרה פעולה להיום. סיומה יסמן את השלב</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
   effRange: e => { state.effR = +e.n; render(); },
   goTab: e => { if (e.t === 'mantra') return mantraSheet(); closeSheet(); state.pmIsle = null; state.tab = e.t; state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
   addProject: () => projectForm(),
@@ -3381,14 +3443,13 @@ const A = {
   habBulkNext: () => {
     const lines = $('#habText').value.split('\n').map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
     if (!lines.length) return;
-    habBulk = lines.map(title => ({ title, task: '', days: [0, 1, 2, 3, 4, 5, 6], mins: 10, energy: 0, clear: false })); habBulkRender();
+    habBulk = lines.map(title => ({ title, task: '', days: [0, 1, 2, 3, 4, 5, 6], mins: 10, energy: 3, clear: false })); habBulkRender();
   },
   habClear: e => { const b = habBulk[+e.i]; b.clear = !b.clear; habBulkRender(); },
   habDay: e => { const b = habBulk[+e.i], d = +e.d; b.days = b.days.includes(d) ? b.days.filter(x => x !== d) : [...b.days, d].sort(); if (!b.days.length) b.days = [d]; habBulkRender(); },
-  habStar: e => { habBulk[+e.i].energy = +e.n; habBulkRender(); },
   habMins: e => { habBulk[+e.i].mins = +e.m; habBulkRender(); },
   habBulkSave: () => {
-    if (habBulk.some(b => !b.title.trim() || !b.task.trim() || !clrOk(b.task, b.clear) || !b.energy)) return habBulkRender(true);
+    if (habBulk.some(b => !b.title.trim() || !b.task.trim() || !clrOk(b.task, b.clear))) return habBulkRender(true);
     D().habits.push(...habBulk.map(b => ({ id: uid(), log: {}, title: b.title.trim(), task: b.task.trim(), days: b.days, mins: b.mins, energy: b.energy, visionId: '' })));
     habBulk = []; Store.save(); closeSheet(); render();
   },
@@ -3581,8 +3642,12 @@ const A = {
     runOpen(id);
   },
   runBreak: () => { $('#toast').hidden = true; runOpen(null, true, 10); },
-  fabMenu: e => { const m = $('#fabmenu'); if (!m.hidden) return fabClose(); m.dataset.a = e.a || 'addTask'; m.innerHTML = '<button class="fabopt" data-act="fabGo">＋ ' + (FAB_L[m.dataset.a] || 'חדש') + '</button><button class="fabopt" data-act="fabThought">💭 מה עולה לי עכשיו</button>' + (state.tab === 'today' ? (featOn('dayNote') ? '<button class="fabopt" data-act="fabNote">📝 פתק יומי</button>' : '') + '<button class="fabopt" data-act="fabBulk">📋 הזנה מרוכזת</button>' + (featOn('dayextras') ? '<button class="fabopt" data-act="fabPrint">🖨 הדפס את היום</button>' : '') : ''); m.hidden = false; },
+  fabMenu: e => { const m = $('#fabmenu'); if (!m.hidden) return fabClose(); m.dataset.a = e.a || 'addTask'; m.innerHTML = '<button class="fabopt" data-act="fabGo">＋ ' + (FAB_L[m.dataset.a] || 'חדש') + '</button><button class="fabopt" data-act="fabThought">💭 מה עולה לי עכשיו</button><button class="fabopt" data-act="fabInsight">💡 תובנה</button>' + (state.tab === 'today' ? (featOn('dayNote') ? '<button class="fabopt" data-act="fabNote">📝 פתק יומי</button>' : '') + '<button class="fabopt" data-act="fabBulk">📋 הזנה מרוכזת</button>' + (featOn('dayextras') ? '<button class="fabopt" data-act="fabPrint">🖨 הדפס את היום</button>' : '') : ''); m.hidden = false; },
   fabNote: () => { fabClose(); sheet('<h1>📝 פתק יומי</h1><textarea id="note" rows="8" placeholder="מחשבות, סיכום, דברים לזכור...">' + esc(D().notes[state.date] || '') + '</textarea><div class="actions"><button class="btn" data-act="close">סגור</button></div>'); },
+  fabInsight: () => { fabClose(); insightCapture(); },
+  knowIns: () => { state.kIns = !state.kIns; render(); },
+  planIns: e => { const L = 'b:' + e.b, n = D().knowledge.filter(i => i.insight && i.link === L); sheet('<h1>💡 תובנות · ' + esc((planBranch(e.b) || {}).title || '') + '</h1>' + (n.length ? n.map(kRow).join('') : '<div class="empty">אין עדיין תובנות לענף הזה</div>') + '<div class="actions"><button class="btn ghost" data-act="close">סגור</button><button class="btn" data-act="planInsAdd" data-b="' + e.b + '">＋ תובנה</button></div>'); },
+  planInsAdd: e => insightCapture(null, 'b:' + e.b),
   fabBulk: () => { fabClose(); A.addBulk({}); },
   fabPrint: () => { fabClose(); A.printDayAll({}); },
   fabGo: () => { const a = ($('#fabmenu').dataset.a) || 'addTask'; fabClose(); if (A[a]) A[a]({}); },
