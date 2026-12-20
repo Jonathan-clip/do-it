@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-18.1-timeline'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-20.2-simplemorning'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1055,6 +1055,38 @@ function breathCard(d) {
   if (d !== TODAY() || !breathOn() || breathDone(d) || workedToday() || new Date().getHours() >= 14) return '';
   return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + mantraLyrics(false) + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
+/* ---------- Morning push: one notification a day with today's anchors (fixed-time tasks). Sent by the cloud function "morningAnchors". ---------- */
+const VAPID_KEY = ''; // Web Push key pair public key (Firebase console > Project settings > Cloud Messaging > Web Push certificates); empty until it is created
+const PUSH_KEY = 'doit-push';
+const pushLocal = () => { try { return JSON.parse(localStorage.getItem(PUSH_KEY) || '{}'); } catch (e) { return {}; } };
+const pushSupported = () => !DEMO && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+const Push = {
+  async _fb() { const A0 = await import('https://www.gstatic.com/firebasejs/' + FB_VER + '/firebase-app.js'), M = await import('https://www.gstatic.com/firebasejs/' + FB_VER + '/firebase-messaging.js'); return { app: A0.getApp(), M }; },
+  async enable(time) {
+    if (!Cloud.user || !Cloud.fb) throw new Error('login');
+    if (!VAPID_KEY) throw new Error('vapid');
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('denied');
+    const { app, M } = await this._fb(), reg = await navigator.serviceWorker.ready;
+    const token = await M.getToken(M.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('token');
+    const { db, F } = Cloud.fb;
+    await F.setDoc(F.doc(db, 'pushUsers', Cloud.user.uid), { enabled: true, time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jerusalem', tokens: F.arrayUnion(token) }, { merge: true });
+    localStorage.setItem(PUSH_KEY, JSON.stringify({ on: true, time, token }));
+  },
+  async setTime(time) { const { db, F } = Cloud.fb; await F.setDoc(F.doc(db, 'pushUsers', Cloud.user.uid), { time }, { merge: true }); localStorage.setItem(PUSH_KEY, JSON.stringify(Object.assign(pushLocal(), { time }))); },
+  async disable() { const l = pushLocal(); if (Cloud.user && Cloud.fb) { const { db, F } = Cloud.fb, ref = F.doc(db, 'pushUsers', Cloud.user.uid); await F.setDoc(ref, l.token ? { enabled: false, tokens: F.arrayRemove(l.token) } : { enabled: false }, { merge: true }); } localStorage.setItem(PUSH_KEY, JSON.stringify({ on: false, time: l.time || '07:30' })); },
+  async test() { const { fns, Fn } = Cloud.fb; await Fn.httpsCallable(fns, 'morningTest')({ token: pushLocal().token || '' }); }
+};
+function pushCard() {
+  const l = pushLocal(), on = !!l.on, time = l.time || '07:30';
+  const body = DEMO ? '<div class="sub">לא זמין במצב דמו.</div>'
+    : !pushSupported() ? '<div class="sub">הדפדפן הזה לא תומך בהתראות. באייפון צריך קודם להוסיף את האפליקציה למסך הבית (שתף ← הוסף למסך הבית) ולפתוח אותה משם.</div>'
+    : !Cloud.user ? '<div class="sub">כדי לקבל התראות צריך להתחבר (כניסה וסנכרון למטה).</div>'
+    : '<div class="sub">התראה אחת בבוקר עם העוגנים של היום (פעולות עם שעה קבועה). אם אין עוגנים, לא נשלח כלום.</div>'
+      + '<div class="row" style="margin-top:8px;gap:8px"><label class="sub grow">שעה<input type="time" id="pushTime" value="' + esc(time) + '"></label><button class="' + (on ? 'btn ghost' : 'btn') + '" data-act="pushToggle">' + (on ? 'כבה' : 'הפעל') + '</button></div>'
+      + (on ? '<button class="lnk" data-act="pushTest">שלח לי התראת בדיקה עכשיו</button>' : '');
+  return '<div class="card"><div class="t"><b>📣 התראת בוקר לטלפון</b></div>' + body + '</div>';
+}
 function breathSettingsCard() {
   const on = breathOn();
   return '<div class="card"><div class="t"><b>🎵 מנטרת בוקר</b></div><div class="sub">פותחת את הבוקר, לפני דמיון מודרך והמיקוד היומי</div>'
@@ -1575,8 +1607,16 @@ function focusCard(d) {
     ${f.mit && d === TODAY() && !(f.mitId && (D().tasks.find(x => x.id === f.mitId) || {}).done) ? `<button class="btn startnow" data-act="runStart" data-id="${f.mitId}">◀ התחל עכשיו</button>` : ''}</div>`;
 }
 let focusSnooze = false;
-function focusSheet(d) { // the morning sheet: one dropdown per choice, so it stays short and calm
+function focusSheet(d, simple) { // the morning sheet: one dropdown per choice, so it stays short and calm
   const f = focusOn(d), raw = D().focus[d] || {}, prevImp = (D().review[addDays(d, -1)] || {}).improve;
+  if (simple && d === TODAY()) { // the calm morning view: greeting, the mantra sentence and today's anchors. The full form is one tap away.
+    const an = tasksOn(d).filter(t => t.start && !t.done);
+    sheet('<h1>בוקר טוב 👋</h1>' + morningBar('focus') + '<div class="focusnote">💬 ' + esc(reminder()) + (prevImp ? '<br>🔸 אתמול רצית לשפר: ' + esc(prevImp) : '') + '</div>'
+      + '<div class="tdy-cap" style="margin-top:14px">⏰ העוגנים של היום</div>'
+      + (an.length ? an.map(t => '<div class="tdy-anchor" data-act="taskMenu" data-id="' + t.id + '">' + IC.anchor + '<div class="grow"><b>' + esc(t.title) + '</b><span>' + t.start + '</span></div></div>').join('') : '<div class="sub" style="padding:6px 0">אין עוגנים להיום</div>')
+      + '<div class="actions"><button class="btn" data-act="focusLater">בואו נתחיל</button></div><button class="lnk" style="width:100%;text-align:center" data-act="focusEdit">⭐ לבחור פעולה חשובה ופאן להיום</button>');
+    return;
+  }
   const open = tasksOn(d).filter(t => !t.done).slice(0, 40);
   const chkList = (name, ids) => '<div class="pickbox">' + (open.length ? open.map(t => '<label class="pickrow"><input type="checkbox" name="' + name + '" value="' + t.id + '" ' + (ids.includes(t.id) ? 'checked' : '') + '><span>' + esc(t.title) + '</span></label>').join('') : '<div class="sub" style="padding:8px">אין עדיין פעולות להיום</div>') + '</div>';
   sheet(`<h1>${d === TODAY() ? 'בוקר טוב 👋' : 'מיקוד היום'}</h1>${d === TODAY() ? morningBar('focus') : ''}
@@ -1612,7 +1652,7 @@ function askFocus() { // start-of-day prompt: only for today, only if something 
   const noon = new Date().getHours() >= 12 && raw.askedAt && !raw.askedNoon; // skipped in the morning: one more gentle ask at noon
   if (!noon && (focusSnooze || raw.askedAt)) return; // otherwise once per day
   if (noon) fo(T).askedNoon = new Date().toISOString(); else fo(T).askedAt = new Date().toISOString();
-  Store.save(); focusSheet(T);
+  Store.save(); focusSheet(T, 'simple');
 }
 /* ---------- Repeating tasks: finishing one creates the next occurrence ---------- */
 const REPEATS = [['', 'לא חוזרת'], ['d1', 'כל יום'], ['d2', 'כל יומיים'], ['d3', 'כל 3 ימים'], ['w1', 'כל שבוע'], ['w2', 'כל שבועיים'], ['m1', 'כל חודש']];
@@ -2475,6 +2515,7 @@ const views = {
       <div class="card"><div class="t"><b>🔔 רמת הודעות</b></div><select id="notifySel" style="margin-top:6px">${NOTIFY.map(([v, l]) => '<option value="' + v + '" ' + (notifyLevel() === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select><div class="sub" id="notifyDesc" style="margin-top:6px">${(NOTIFY.find(x => x[0] === notifyLevel()) || NOTIFY[1])[2]}</div></div>
       <div class="tdy-item" data-act="featSheet"><span class="ico">${lineIcon('🎛')}</span><div class="grow"><div class="t">ניהול תכונות</div><div class="meta">מה מוצג ומה מוסתר באפליקציה</div></div>${chev('l')}</div>
       ${breathSettingsCard()}
+      ${pushCard()}
       ${dzCard()}
       <div class="card row"><div class="grow"><div class="t">גרסה ${APP_VERSION}</div><div class="sub">אם נראה שהאפליקציה לא מעודכנת, לחץ כדי לנקות את המטמון ולטעון מחדש</div></div><button class="iconbtn" data-act="refreshApp">🔄 רענון</button></div>
       <div class="card row"><div class="grow"><div class="t">גיבוי לקובץ</div><div class="sub">שומר את כל הנתונים שבמכשיר הזה לקובץ</div></div><button class="iconbtn" data-act="exportData">⬇️ הורדה</button></div>
@@ -3413,7 +3454,7 @@ const A = {
   effRange: e => { state.effR = +e.n; render(); },
   goTab: e => { if (e.t === 'mantra') return mantraSheet(); closeSheet(); state.pmIsle = null; state.tab = e.t; state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
   addProject: () => projectForm(),
-  openProject: e => { state.openProject = e.id; render(); window.scrollTo(0, 0); },
+  openProject: e => { state.tab = 'map'; state.pmOpen = e.id; state.pmReview = null; state.pmIsle = null; render(); window.scrollTo(0, 0); },
   backProjects: () => { state.openProject = null; state.openJob = null; render(); },
   projToggle: e => { const po = state.projOpen = state.projOpen || {}; po[e.id] = !(po[e.id] === undefined ? e.id === 'none' : po[e.id]); render(); },
   renameProject: e => {
@@ -3452,6 +3493,11 @@ const A = {
   homeProj: e => { state.tab = 'map'; state.pmOpen = e.id; state.pmReview = null; render(); window.scrollTo(0, 0); },
   featSheet: () => featSheet(),
   pmFiltToggle: () => { state.pmFilt = !state.pmFilt; render(); },
+  pushToggle: async () => { const l = pushLocal(), t = ($('#pushTime') || {}).value || l.time || '07:30';
+    try { if (l.on) { await Push.disable(); toast('<span>התראת הבוקר כבויה</span>'); } else { await Push.enable(t); toast('<span>✅ התראת הבוקר פעילה ב-' + t + '</span>'); } }
+    catch (e) { const m = { login: 'צריך להתחבר קודם', vapid: 'ההתראות עוד לא הוגדרו בשרת (חסר מפתח). ראה הסבר בצ׳אט', denied: 'ההרשאה להתראות נדחתה. אפשר לאשר אותה בהגדרות הדפדפן או הטלפון' }[e.message] || 'לא הצלחתי להפעיל התראות'; toast('<span>' + m + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 7000); }
+    render(); },
+  pushTest: async () => { try { await Push.test(); toast('<span>נשלחה התראת בדיקה. היא אמורה להגיע בעוד רגע</span>'); } catch (e) { toast('<span>הבדיקה נכשלה. אולי הפונקציה בשרת עוד לא הותקנה</span><button data-act="toastClose" aria-label="סגור">✕</button>', 6000); } },
   moreSettings: () => { state.moreSet = !state.moreSet; render(); },
   featToggle: e => { const a = D().assist; a.features = a.features || {}; a.features[e.k] = !featOn(e.k); Store.save(); applyFeatures(); featSheet(); render(); },
   pmNoop: () => {},
@@ -3836,6 +3882,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'notifySel') { try { localStorage.setItem('doit-notify', ev.target.value); } catch (e) {} const d = $('#notifyDesc'); if (d) d.textContent = (NOTIFY.find(x => x[0] === ev.target.value) || NOTIFY[1])[2]; return; }
+  if (ev.target.id === 'pushTime') { if (pushLocal().on) Push.setTime(ev.target.value).then(() => toast('<span>שעת ההתראה עודכנה</span>')).catch(() => {}); return; }
   if (ev.target.id === 'energySel') { A.setEnergyTo(ev.target.value); return; }
   if (ev.target.id === 'upMonth') {
     const v = ev.target.value, first = v === TODAY().slice(0, 7) ? TODAY() : v + '-01';

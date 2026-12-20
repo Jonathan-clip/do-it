@@ -11,3 +11,13 @@ self.addEventListener('fetch', e => {
     const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request)));
 });
+
+// Push from the cloud function (FCM data message): show it, and open the app when tapped
+self.addEventListener('push', e => {
+  let p = {}; try { const j = e.data ? e.data.json() : {}; p = j.data || j.notification || j; } catch (x) { try { p = { body: e.data.text() }; } catch (y) {} }
+  e.waitUntil(self.registration.showNotification(p.title || 'Do It', { body: p.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: p.tag || 'doit-morning', data: { url: p.url || './' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => { const c = cs.find(x => 'focus' in x); return c ? c.focus() : self.clients.openWindow((e.notification.data && e.notification.data.url) || './'); }));
+});

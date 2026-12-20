@@ -13,6 +13,12 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // Morning push registration: one document per user (written by the app, read by the cloud function)
+    match /pushUsers/{uid} {
+      allow read, write: if isOwner(uid)
+        && (request.method == 'delete' || request.resource.data.keys().hasOnly(['enabled', 'time', 'tz', 'tokens', 'lastSent']));
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
