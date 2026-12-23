@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-23.1-projnotes'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-23.2-projlists'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1935,7 +1935,7 @@ function pmDetail(p) {
     <div class="pmmeta"><label>סטטוס<select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></label><label>עדיפות<select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
     ${pmTabs(p)}
-    ${pmTabOf(p) === 'notes' ? pmNotes(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
+    ${pmTabOf(p) === 'notes' ? pmNotes(p) : pmTabOf(p) === 'lists' ? pmListsTab(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
       : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>${(p.tl && p.tl.length) ? projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : '<div class="sub">חלק את הפרויקט לשלבים לפי חודשים, וקשר לכל שלב פעולות.</div><div class="opt" style="margin:8px 0"><button data-act="tlAdd" data-p="' + p.id + '">＋ שלב ראשון בציר</button></div>'}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
@@ -1946,10 +1946,24 @@ function pmDetail(p) {
     ${done.length ? `<details class="pmdone"><summary>הושלמו (${done.length})</summary>${done.map(t => `<div class="card row done"><button class="check on" data-act="toggleTask" data-id="${t.id}">✓</button><div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${t.milestone ? '⭐ ' : ''}${esc(t.title)}</div></div></div>`).join('')}</details>` : ''}`}`;
 }
 /* ---------- Project notes: free-text notes kept inside a project (tab next to the actions) ---------- */
-const pmTabOf = p => (state.pmTabs || {})[p.id] === 'notes' ? 'notes' : 'act';
-const pmTabs = p => '<div class="opt pmtabs" style="margin:14px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
+const pmTabOf = p => { const t = (state.pmTabs || {})[p.id]; return t === 'notes' || t === 'lists' ? t : 'act'; };
+const pmLists = p => D().lists.filter(l => l.projectId === p.id);
+const pmTabs = p => '<div class="opt pmtabs" style="margin:14px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'lists' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="lists">📋 רשימות' + (pmLists(p).length ? ' (' + pmLists(p).length + ')' : '') + '</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
 const pmNotes = p => '<div class="opt" style="margin:8px 0"><button data-act="pmNoteEdit" data-p="' + p.id + '">＋ הערה חדשה</button></div>'
   + ((p.notes2 || []).map(n => '<div class="card" data-act="pmNoteEdit" data-p="' + p.id + '" data-id="' + n.id + '"><div class="t"><b>' + esc(n.title || 'בלי כותרת') + '</b></div><div class="sub" style="white-space:pre-wrap;max-height:4.8em;overflow:hidden">' + esc(n.text || '') + '</div><div class="meta"><span>' + shortDate(n.date) + '</span></div></div>').join('') || '<div class="empty">עוד אין הערות. כאן שומרים מידע שקשור לפרויקט.</div>');
+const pmListsTab = p => '<div class="opt" style="margin:8px 0"><button data-act="pmListNew" data-p="' + p.id + '">＋ רשימה חדשה</button></div>'
+  + (pmLists(p).map(l => '<div class="card"><div class="row"><div class="t grow"><b>' + esc(l.title) + '</b> <span class="sub">' + l.items.filter(i => i.done).length + '/' + l.items.length + '</span></div><button class="iconbtn" data-act="pmListDel" data-id="' + l.id + '" aria-label="מחק רשימה">🗑</button></div>'
+    + l.items.map(i => '<div class="row ' + (i.done ? 'done' : '') + '" style="margin-top:6px"><button class="check ' + (i.done ? 'on' : '') + '" data-act="toggleItem" data-id="' + i.id + '">' + (i.done ? '✓' : '') + '</button><div class="t grow">' + esc(i.text) + '</div><button class="iconbtn" data-act="delItem" data-id="' + i.id + '" aria-label="מחק פריט">✕</button></div>').join('')
+    + '<form class="row" style="margin-top:8px" onsubmit="pmListAddItem(event,\'' + l.id + '\')"><input placeholder="פריט חדש" autocomplete="off"><button class="btn">הוסף</button></form></div>').join('') || '<div class="empty">עוד אין רשימות בפרויקט. אפשר ליצור למשל רשימת ציוד או אנשי קשר.</div>');
+function pmListAddItem(ev, lid) {
+  ev.preventDefault(); const inp = ev.target.querySelector('input'), v = inp.value.trim(), l = D().lists.find(x => x.id === lid); if (!v || !l) return;
+  l.items.push({ id: uid(), text: v, done: false }); Store.save(); render();
+  const f = document.querySelector('form[onsubmit*="' + lid + '"] input'); if (f) f.focus();
+}
+function pmListForm(pid) {
+  sheet('<h1>📋 רשימה חדשה בפרויקט</h1><form id="f"><label>שם הרשימה</label><input name="title" required maxlength="80" autofocus autocomplete="off"><div class="actions"><button type="button" class="btn ghost" data-act="close">ביטול</button><button class="btn">צור</button></div></form>');
+  $('#f').onsubmit = e => { e.preventDefault(); const t = new FormData(e.target).get('title').trim(); if (!t) return; D().lists.push({ id: uid(), title: t, items: [], projectId: pid }); Store.save(); closeSheet(); render(); };
+}
 function pmNoteForm(pid, id) {
   const p = D().projects.find(x => x.id === pid); if (!p) return;
   const n = id ? (p.notes2 || []).find(x => x.id === id) : { title: '', text: '' }; if (!n) return;
@@ -3545,6 +3559,8 @@ const A = {
   insPin: e => { const x = ((projOf(e.id) || {}).insights || []).find(i => i.id === e.iid); if (x) { x.pin = !x.pin; Store.save(); render(); } },
   insDel: e => { const p = projOf(e.id); if (p && confirm('למחוק את התובנה?')) { p.insights = (p.insights || []).filter(i => i.id !== e.iid); Store.save(); closeSheet(); render(); } },
   pmTab: e => { (state.pmTabs = state.pmTabs || {})[e.id] = e.t; render(); },
+  pmListNew: e => pmListForm(e.p),
+  pmListDel: e => { if (confirm('למחוק את הרשימה?')) { D().lists = D().lists.filter(l => l.id !== e.id); Store.save(); render(); } },
   pmNoteEdit: e => pmNoteForm(e.p, e.id),
   pmNoteDel: e => { if (!confirm('למחוק את ההערה?')) return; const p = D().projects.find(x => x.id === e.p); if (p) { p.notes2 = (p.notes2 || []).filter(n => n.id !== e.id); Store.save(); } closeSheet(); render(); },
   pmBack: () => { state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
@@ -3894,7 +3910,7 @@ const A = {
   delItem: e => { forItem(e.id, (l, i) => { l.items = l.items.filter(x => x !== i); }); }
 };
 function forItem(id, fn) {
-  for (const l of D().lists) { const i = l.items.find(x => x.id === id); if (i) { fn(l, i); state.openList = l.id; Store.save(); render(); return; } }
+  for (const l of D().lists) { const i = l.items.find(x => x.id === id); if (i) { fn(l, i); if (!state.pmOpen) state.openList = l.id; Store.save(); render(); return; } }
 }
 
 document.addEventListener('click', ev => {
