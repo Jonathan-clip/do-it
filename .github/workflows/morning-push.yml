@@ -1,0 +1,27 @@
+name: Morning push
+
+on:
+  schedule:
+    - cron: '*/10 2-13 * * *'   # every 10 minutes, ~05:00-16:00 Israel time (UTC hours 2-13)
+  workflow_dispatch:
+
+concurrency:
+  group: morning-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install firebase-admin
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12
+      - name: Send morning push
+        run: node scripts/morning-push.js

@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-20.2-simplemorning'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-23.1-projnotes'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -572,6 +572,7 @@ function runRender() {
     <div class="sub">${Run.brk ? 'הפסקה' : 'עכשיו עובדים על'}</div>
     <h1>${Run.brk ? esc(Run.label || '☕ הפסקה') : esc(t.title)}</h1>
     ${Run.brk ? '' : runGuide(t)}
+    ${!Run.brk && t && /^לשיר מנטרה/.test(t.title || '') ? '<div class="card" style="margin:0 0 12px">' + mantraBtns() + mantraLyrics(true) + '</div>' : ''}
     ${Run.brk && !Run.ended && Run.idea ? '<div class="remind" style="margin:6px 0">💡 ' + esc(Run.idea) + ' <button type="button" class="iconbtn" data-act="nextIdea" aria-label="רעיון אחר">↻</button></div>' : ''}
     ${!Run.brk && t && t.notes ? '<div class="sub" style="white-space:pre-wrap;margin:-6px 0 12px">' + esc(t.notes) + '</div>' : ''}
     ${!Run.brk && t ? shotsRow(t) : ''}
@@ -1055,7 +1056,7 @@ function breathCard(d) {
   if (d !== TODAY() || !breathOn() || breathDone(d) || workedToday() || new Date().getHours() >= 14) return '';
   return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + mantraLyrics(false) + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
-/* ---------- Morning push: one notification a day with today's anchors (fixed-time tasks). Sent by the cloud function "morningAnchors". ---------- */
+/* ---------- Morning push: one notification a day with today's anchors (fixed-time tasks). Sent by a GitHub Actions job (scripts/morning-push.js), free, no Firebase paid plan. ---------- */
 const VAPID_KEY = ''; // Web Push key pair public key (Firebase console > Project settings > Cloud Messaging > Web Push certificates); empty until it is created
 const PUSH_KEY = 'doit-push';
 const pushLocal = () => { try { return JSON.parse(localStorage.getItem(PUSH_KEY) || '{}'); } catch (e) { return {}; } };
@@ -1075,7 +1076,7 @@ const Push = {
   },
   async setTime(time) { const { db, F } = Cloud.fb; await F.setDoc(F.doc(db, 'pushUsers', Cloud.user.uid), { time }, { merge: true }); localStorage.setItem(PUSH_KEY, JSON.stringify(Object.assign(pushLocal(), { time }))); },
   async disable() { const l = pushLocal(); if (Cloud.user && Cloud.fb) { const { db, F } = Cloud.fb, ref = F.doc(db, 'pushUsers', Cloud.user.uid); await F.setDoc(ref, l.token ? { enabled: false, tokens: F.arrayRemove(l.token) } : { enabled: false }, { merge: true }); } localStorage.setItem(PUSH_KEY, JSON.stringify({ on: false, time: l.time || '07:30' })); },
-  async test() { const { fns, Fn } = Cloud.fb; await Fn.httpsCallable(fns, 'morningTest')({ token: pushLocal().token || '' }); }
+  async test() { const { db, F } = Cloud.fb; await F.setDoc(F.doc(db, 'pushUsers', Cloud.user.uid), { testReq: Date.now() }, { merge: true }); } // picked up by the GitHub Actions job (scripts/morning-push.js)
 };
 function pushCard() {
   const l = pushLocal(), on = !!l.on, time = l.time || '07:30';
@@ -1933,7 +1934,8 @@ function pmDetail(p) {
     ${guideBox(p)}${dilemmaBox(p)}${subBox(p)}
     <div class="pmmeta"><label>סטטוס<select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></label><label>עדיפות<select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
-    ${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
+    ${pmTabs(p)}
+    ${pmTabOf(p) === 'notes' ? pmNotes(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
       : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>${(p.tl && p.tl.length) ? projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : '<div class="sub">חלק את הפרויקט לשלבים לפי חודשים, וקשר לכל שלב פעולות.</div><div class="opt" style="margin:8px 0"><button data-act="tlAdd" data-p="' + p.id + '">＋ שלב ראשון בציר</button></div>'}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
@@ -1941,7 +1943,25 @@ function pmDetail(p) {
     <div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות. התקדמות תוצג כשיהיו</div>'}</div>
     ${open.length > 1 ? '<div class="sub" style="text-align:center">גרור את ⋮⋮ כדי לשנות סדר · ⭐ אבן דרך (נחשבת פי 3 בהתקדמות) · 🎯 מיקוד · 📥 למשימות היום</div>' : ''}
     ${pmHistory(p)}
-    ${done.length ? `<details class="pmdone"><summary>הושלמו (${done.length})</summary>${done.map(t => `<div class="card row done"><button class="check on" data-act="toggleTask" data-id="${t.id}">✓</button><div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${t.milestone ? '⭐ ' : ''}${esc(t.title)}</div></div></div>`).join('')}</details>` : ''}`;
+    ${done.length ? `<details class="pmdone"><summary>הושלמו (${done.length})</summary>${done.map(t => `<div class="card row done"><button class="check on" data-act="toggleTask" data-id="${t.id}">✓</button><div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${t.milestone ? '⭐ ' : ''}${esc(t.title)}</div></div></div>`).join('')}</details>` : ''}`}`;
+}
+/* ---------- Project notes: free-text notes kept inside a project (tab next to the actions) ---------- */
+const pmTabOf = p => (state.pmTabs || {})[p.id] === 'notes' ? 'notes' : 'act';
+const pmTabs = p => '<div class="opt pmtabs" style="margin:14px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
+const pmNotes = p => '<div class="opt" style="margin:8px 0"><button data-act="pmNoteEdit" data-p="' + p.id + '">＋ הערה חדשה</button></div>'
+  + ((p.notes2 || []).map(n => '<div class="card" data-act="pmNoteEdit" data-p="' + p.id + '" data-id="' + n.id + '"><div class="t"><b>' + esc(n.title || 'בלי כותרת') + '</b></div><div class="sub" style="white-space:pre-wrap;max-height:4.8em;overflow:hidden">' + esc(n.text || '') + '</div><div class="meta"><span>' + shortDate(n.date) + '</span></div></div>').join('') || '<div class="empty">עוד אין הערות. כאן שומרים מידע שקשור לפרויקט.</div>');
+function pmNoteForm(pid, id) {
+  const p = D().projects.find(x => x.id === pid); if (!p) return;
+  const n = id ? (p.notes2 || []).find(x => x.id === id) : { title: '', text: '' }; if (!n) return;
+  sheet('<h1>' + (id ? '📝 עריכת הערה' : '📝 הערה חדשה') + '</h1><form id="f"><label>כותרת</label><input name="title" maxlength="80" value="' + esc(n.title) + '" autocomplete="off"><label>תוכן</label><textarea name="text" rows="10" ' + (id ? '' : 'autofocus') + '>' + esc(n.text) + '</textarea>'
+    + '<div class="actions">' + (id ? '<button type="button" class="btn ghost" data-act="pmNoteDel" data-p="' + pid + '" data-id="' + id + '">🗑 מחק</button>' : '<button type="button" class="btn ghost" data-act="close">ביטול</button>') + '<button class="btn">שמור</button></div></form>');
+  $('#f').onsubmit = e => {
+    e.preventDefault(); const d = new FormData(e.target), title = (d.get('title') || '').trim(), text = (d.get('text') || '').trim();
+    if (!title && !text) return closeSheet();
+    p.notes2 = p.notes2 || [];
+    if (id) { n.title = title; n.text = text; n.date = TODAY(); } else p.notes2.unshift({ id: uid(), title, text, date: TODAY() });
+    Store.save(); closeSheet(); render();
+  };
 }
 function pmForm(id) {
   const p = id ? D().projects.find(x => x.id === id) : { title: '', icon: PM_ICONS[0], color: '', status: 'active', values: [], prio: 'mid', parentId: state.pmNewParent || '' };
@@ -3497,7 +3517,7 @@ const A = {
     try { if (l.on) { await Push.disable(); toast('<span>התראת הבוקר כבויה</span>'); } else { await Push.enable(t); toast('<span>✅ התראת הבוקר פעילה ב-' + t + '</span>'); } }
     catch (e) { const m = { login: 'צריך להתחבר קודם', vapid: 'ההתראות עוד לא הוגדרו בשרת (חסר מפתח). ראה הסבר בצ׳אט', denied: 'ההרשאה להתראות נדחתה. אפשר לאשר אותה בהגדרות הדפדפן או הטלפון' }[e.message] || 'לא הצלחתי להפעיל התראות'; toast('<span>' + m + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 7000); }
     render(); },
-  pushTest: async () => { try { await Push.test(); toast('<span>נשלחה התראת בדיקה. היא אמורה להגיע בעוד רגע</span>'); } catch (e) { toast('<span>הבדיקה נכשלה. אולי הפונקציה בשרת עוד לא הותקנה</span><button data-act="toastClose" aria-label="סגור">✕</button>', 6000); } },
+  pushTest: async () => { try { await Push.test(); toast('<span>הבקשה נשמרה. ההתראה תגיע תוך עד 15 דקות</span>', 5000); } catch (e) { toast('<span>הבדיקה נכשלה. אולי כללי Firestore עוד לא עודכנו</span><button data-act="toastClose" aria-label="סגור">✕</button>', 6000); } },
   moreSettings: () => { state.moreSet = !state.moreSet; render(); },
   featToggle: e => { const a = D().assist; a.features = a.features || {}; a.features[e.k] = !featOn(e.k); Store.save(); applyFeatures(); featSheet(); render(); },
   pmNoop: () => {},
@@ -3524,6 +3544,9 @@ const A = {
   insMore: e => { state.insAll = state.insAll === e.id ? '' : e.id; render(); },
   insPin: e => { const x = ((projOf(e.id) || {}).insights || []).find(i => i.id === e.iid); if (x) { x.pin = !x.pin; Store.save(); render(); } },
   insDel: e => { const p = projOf(e.id); if (p && confirm('למחוק את התובנה?')) { p.insights = (p.insights || []).filter(i => i.id !== e.iid); Store.save(); closeSheet(); render(); } },
+  pmTab: e => { (state.pmTabs = state.pmTabs || {})[e.id] = e.t; render(); },
+  pmNoteEdit: e => pmNoteForm(e.p, e.id),
+  pmNoteDel: e => { if (!confirm('למחוק את ההערה?')) return; const p = D().projects.find(x => x.id === e.p); if (p) { p.notes2 = (p.notes2 || []).filter(n => n.id !== e.id); Store.save(); } closeSheet(); render(); },
   pmBack: () => { state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); },
   pmIsleAssign: e => pmIsleAssignSheet(e.id),
   pmNew: () => { state.pmNewParent = ''; pmForm(); },

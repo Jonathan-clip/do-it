@@ -16,7 +16,7 @@ service cloud.firestore {
     // Morning push registration: one document per user (written by the app, read by the cloud function)
     match /pushUsers/{uid} {
       allow read, write: if isOwner(uid)
-        && (request.method == 'delete' || request.resource.data.keys().hasOnly(['enabled', 'time', 'tz', 'tokens', 'lastSent']));
+        && (request.method == 'delete' || request.resource.data.keys().hasOnly(['enabled', 'time', 'tz', 'tokens', 'lastSent', 'testReq', 'testDone']));
     }
 
     // Everything else is closed.
