@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-23.2-projlists'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-24.1-mantramenu'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -3204,6 +3204,7 @@ function menuSheet(id) { // compact: rename in place, quiet chips, one big actio
      ${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
    ${t.done ? '' : '<div id="tmQuad" hidden>' + quadChips(t.id, t.quad || '', '') + '</div>'}
    ${t.notes ? `<p class="sub" style="white-space:pre-wrap">${esc(t.notes)}</p>` : ''}
+   ${/^לשיר מנטרה/.test(t.title || '') ? '<div class="card" style="margin:8px 0">' + mantraBtns() + mantraLyrics(true) + '</div>' : ''}
    ${shotsRow(t)}
    ${(t.subs || []).length ? `<div class="sub" style="margin:8px 0 4px">☰ תתי-פעולות (${subProg(t)})</div><div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow">${esc(x.title)}</div></div>`).join('')}</div>` : ''}
    <div class="tdy-acts tmacts">${t.done ? `<button class="tdy-go" data-act="menuDone" data-id="${t.id}">↺ בטל ביצוע</button>` : `<button class="tdy-go" data-act="runStart" data-id="${t.id}">${IC.play}התחל</button><button class="tdy-sq ok" data-act="menuDone" data-id="${t.id}" aria-label="סימון כבוצע">${IC.check}</button>`}<button class="tdy-sq" data-act="editTask" data-id="${t.id}" aria-label="עוד פרטים ועריכה" title="עוד פרטים">${lineSvg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/>')}</button><button class="tdy-sq" data-act="dupTask" data-id="${t.id}" aria-label="שכפל" title="שכפל">${lineSvg('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>')}</button><button class="tdy-sq tmdel" data-act="askDelete" data-id="${t.id}" aria-label="מחק" title="מחק">${lineSvg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>')}</button></div>`);
