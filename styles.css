@@ -934,8 +934,8 @@ html:not([data-design="spatial"]) .seg,html:not([data-design="spatial"]) .seg bu
 .info summary{list-style:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);cursor:pointer;background:var(--card)}
 .info summary::-webkit-details-marker{display:none}
 .info div{font-size:13px;color:var(--muted);margin-top:6px;align-self:stretch}
-/* the + button sits in the bottom-left corner, above the bar */
-html .fab{left:20px!important;right:auto!important;inset-inline:auto 20px}
+/* the + button sits in the bottom-right corner, above the bar; on wide screens next to the content column */
+html .fab{inset-inline:max(20px, calc(50% - 300px)) auto!important}
 #nav [data-tab="tasks"] i{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='4'/%3E%3Cpath d='M8.5 12.5l2.5 2.5 4.5-5'/%3E%3C/svg%3E")}
 #nav [data-tab="progress"] i{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19h16M7 16v-4M12 16V8M17 16V5'/%3E%3C/svg%3E")}
 #nav [data-tab="library"] i{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h5a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z'/%3E%3C/svg%3E")}
