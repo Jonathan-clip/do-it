@@ -1,4 +1,4 @@
-const C = 'doit-v2';
+const C = 'doit-v3';
 const FILES = ['./', 'index.html', 'styles.css', 'spatial.css', 'app.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(

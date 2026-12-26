@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-26.8-filtermenu'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-26.9-ux'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -365,7 +365,7 @@ const logoMark = (s = 32) => `<svg class="logo" width="${s}" height="${s}" viewB
 /* Projects: a project groups several tasks (task.projectId). Deleting a project keeps its tasks. */
 const projectName = id => { const p = D().projects.find(x => x.id === id); if (!p) return undefined; const par = p.parentId && D().projects.find(x => x.id === p.parentId); return (par ? par.title + ' › ' : '') + p.title; };
 // "Project: action" prefix for titles (skipped inside that project's own screen)
-const titleP = t => { const n = t.projectId && projectName(t.projectId); return (n && state.openProject !== t.projectId ? '<span class="ptag"><bdi>' + esc(n) + '</bdi>:</span> ' : '') + esc(t.title); };
+const titleP = t => { const n = t.projectId && projectName(t.projectId); return (n && state.openProject !== t.projectId && !(state.tab === 'map' && state.pmOpen === t.projectId) ? '<span class="ptag"><bdi>' + esc(n) + '</bdi>:</span> ' : '') + esc(t.title); };
 const projectChip = t => t.projectId && projectName(t.projectId) ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink)">📁 ${esc(projectName(t.projectId))}</span>` : '';
 const projectOpts = sel => `<option value="">ללא פרויקט</option>${D().projects.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}<option value="__new__">＋ פרויקט חדש...</option>`;
 function newProject() {
@@ -699,8 +699,12 @@ function projPicker(form) {
   btn.onclick = () => { el.classList.remove('hide'); if (!el.isConnected) document.body.appendChild(el); draw(); };
   const RDragSuppress = () => { Drag.suppressClick = true; setTimeout(() => { Drag.suppressClick = false; }, 60); };
 }
-const projCard = t => '<div class="ucard mx" data-task="' + t.id + '" data-act="taskMenu" data-id="' + t.id + '"><div class="t">' + esc(t.title) + '</div><div class="meta">' + (t.date ? '<span>' + (t.date === TODAY() ? 'היום' : shortDate(t.date)) + '</span>' : '') + '</div></div>';
-const allSeg = () => '<div class="seg allseg"><button class="' + (state.allMode === 'list' ? 'on' : '') + '" data-act="allMode" data-m="list"><span class="ai">📋</span>פעולות</button><button class="' + (state.allMode === 'projects' ? 'on' : '') + '" data-act="allMode" data-m="projects"><span class="ai">📁</span>פרויקטים</button><button class="' + (state.allMode === 'prio' ? 'on' : '') + '" data-act="allMode" data-m="prio"><span class="ai">🧭</span>דחוף/חשוב</button>' + (featOn('tasksMatrix') ? '<button class="' + (state.allMode === 'matrix' ? 'on' : '') + '" data-act="allMode" data-m="matrix">▦ מטריצה</button>' : '') + '<button class="' + (state.allMode === 'done' ? 'on' : '') + '" data-act="allMode" data-m="done"><span class="ai">✅</span>בוצע</button></div>';
+const projCard = t => '<div class="ucard mx pcard" data-task="' + t.id + '"><button class="check" data-act="toggleTask" data-id="' + t.id + '" aria-label="סימון כבוצע"></button><div class="t grow" data-act="taskMenu" data-id="' + t.id + '">' + (state.allMode === 'projects' && t.projectId ? esc(t.title) : titleP(t)) + '</div></div>';
+const allSeg = () => {
+  if (state.allMode === 'projects') return '<div class="uxtools"><button class="iconbtn" data-act="goTab" data-t="map">🗺 מפה</button><button class="iconbtn" data-act="goTab" data-t="plan">🌳 תוכנית 3 חודשים</button></div>';
+  const board = featOn('tasksMatrix') ? 'matrix' : 'prio', onB = state.allMode === board;
+  return '<div class="uxtools end"><button class="iconbtn ' + (onB ? 'on' : '') + '" data-act="allMode" data-m="' + (onB ? 'list' : board) + '" aria-label="' + (onB ? 'תצוגת רשימה' : 'תצוגת דחוף/חשוב') + '" title="' + (onB ? 'רשימה' : 'דחוף/חשוב') + '">' + (onB ? '☰' : '▦') + '</button><button class="iconbtn ' + (state.allMode === 'done' ? 'on' : '') + '" data-act="allMode" data-m="' + (state.allMode === 'done' ? 'list' : 'done') + '" aria-label="פעולות שבוצעו" title="בוצעו">✓</button></div>';
+};
 function projectsBoard() { // "כל הפעולות" grouped by project: compact rows, drag an action onto a row to assign it
   const open = D().tasks.filter(t => !t.done), cap = 8, po = state.projOpen = state.projOpen || {};
   const isOpen = id => po[id] === undefined ? id === 'none' : po[id];
@@ -709,7 +713,7 @@ function projectsBoard() { // "כל הפעולות" grouped by project: compact 
       + (o ? '<div class="pbody">' + ts.slice(0, cap).map(projCard).join('') + (ts.length > cap ? '<div class="sub">ועוד ' + (ts.length - cap) + ' פעולות</div>' : '') + (ts.length ? '' : '<div class="sub mxempty">גרור לכאן פעולה</div>') + '</div>' : '') + '</section>'; };
   const free = open.filter(t => !t.projectId || !D().projects.some(p => p.id === t.projectId)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   return '<div class="top"><h1>כל הפעולות</h1><div class="sw"><button class="iconbtn" data-act="addProject">＋ פרויקט</button></div></div>' + allSeg()
-    + '<div class="sub" style="margin:6px 0">לחיצה על שם פרויקט פותחת את הפעולות שלו. גרור פעולה (בטלפון: לחיצה ארוכה ואז גרירה) אל שורת פרויקט כדי לשייך אותה. כדי להפוך פרויקט לתת-פרויקט, גרור את שורת הפרויקט (אחיזה בכותרת) אל פרויקט האב.</div>'
+    + info('לחיצה על שם פרויקט פותחת את הפעולות שלו. לשיוך: גרור פעולה (בטלפון: לחיצה ארוכה) אל פרויקט. לתת-פרויקט: גרור את כותרת הפרויקט אל פרויקט האב.')
     + D().projects.filter(p => !p.parentId || !D().projects.some(x => x.id === p.parentId)).map(p => sec(p) + pmKids(p).map(sec).join('')).join('') + '<section class="prow none" data-drop="p:none"><div class="prh"><b class="grow" data-act="projToggle" data-id="none">ללא פרויקט</b><span class="sub">' + free.length + '</span></div>' + (isOpen('none') ? '<div class="pbody">' + (free.slice(0, 40).map(projCard).join('') || '<div class="sub mxempty">כל הפעולות משויכות לפרויקט</div>') + (free.length > 40 ? '<div class="sub">ועוד ' + (free.length - 40) + '. עבור לתצוגת רשימה כדי לראות הכל.</div>' : '') + '</div>' : '') + '</section>'
     + '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>';
 }
@@ -1227,7 +1231,7 @@ const prioBox = (kind, x) => '<div class="card"><div class="sub">🧭 עדיפו
 const prioFields = x => '<label>🧭 עדיפות (דחוף / חשוב)</label><div id="quadBox">' + quadChips('', x.quad || '', '') + '</div><input type="hidden" name="quad" value="' + (x.quad || '') + '"><input type="hidden" name="diff" value="' + (x.diff || 0) + '">';
 const quadChips = (id, cur, kind) => '<div class="opt quadopts">' + QUADS.map(q => '<button type="button" class="' + (cur === q[0] ? 'on' : '') + '" data-act="setQuad" data-id="' + id + '" data-k="' + (kind || '') + '" data-q="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>' + (quadOf(cur) ? '<div class="sub" style="margin-top:6px">' + esc(quadOf(cur)[2]) + '</div>' : '');
 /* ---------- Plan mode / do mode, the next-action suggestion, coming back from a break ---------- */
-const modeSwitch = () => '<div class="opt modesw"><button class="' + (state.mode === 'plan' ? 'on' : '') + '" data-act="setMode" data-m="plan">📋 תכנון</button><button class="' + (state.mode === 'do' ? 'on' : '') + '" data-act="setMode" data-m="do">🎯 ביצוע</button></div>';
+const modeSwitch = () => '<div class="seg modesw"><button class="' + (state.mode === 'plan' ? 'on' : '') + '" data-act="setMode" data-m="plan">תכנון</button><button class="' + (state.mode === 'do' ? 'on' : '') + '" data-act="setMode" data-m="do">ביצוע</button></div>';
 const currentAction = () => { const t = state.doId ? findTask(state.doId) : null; return (t && !t.done && t.date === TODAY()) ? t : nextTask(''); };
 const lineSvg = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
 const LI = {
@@ -1256,14 +1260,12 @@ const IC = {
   dots: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
   anchor: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.5V21M5 13c0 4 3 8 7 8s7-4 7-8M8 11h8"/></svg>'
 };
-function nowCard(t) { // the single focus of the day: one big action, a quick "done", and everything else behind "..."
-  const info = [t.mins ? t.mins + ' ד׳' : '', t.diff ? diffLabel(t.diff).replace('קושי: ', 'קושי ') : ''].filter(Boolean).join(' · ');
-  return '<section class="tdy-now" aria-label="מה עכשיו"><div class="tdy-cap">עכשיו</div><div class="tdy-title">' + titleP(t) + '</div>'
-    + (info || t.start ? '<div class="tdy-info">' + (t.start ? '<span class="tdy-anch">' + IC.anchor + t.start + '</span>' : '') + esc(info) + '</div>' : '')
-    + (t.notes ? '<div class="tdy-notes">' + esc(t.notes) + '</div>' : '')
-    + '<div class="tdy-acts">' + (Run.id === t.id && !Run.brk && (Run.running || Run.mini) && !$('#run').hidden ? '<button class="tdy-go live" data-act="runBack">⏱ <span class="nowtimer">' + mmss(Run.left) + '</span> · חזרה לטיימר</button>' : '<button class="tdy-go" data-act="runStart" data-id="' + t.id + '">' + IC.play + 'התחל</button>')
-    + '<button class="tdy-sq ok" data-act="askDone" data-id="' + t.id + '" aria-label="סימון כבוצע">' + IC.check + '</button>'
-    + '<button class="tdy-sq" data-act="nowMenu" data-id="' + t.id + '" aria-label="עוד פעולות">' + IC.dots + '</button></div></section>';
+function nowCard(t) {
+  const live = Run.id === t.id && !Run.brk && (Run.running || Run.mini) && !$('#run').hidden;
+  return '<section class="tdy-now focusc" aria-label="מה עכשיו"><button class="nowdots" data-act="nowMenu" data-id="' + t.id + '" aria-label="עוד פעולות">' + IC.dots + '</button><span class="tagpill">עכשיו</span><div class="tdy-title">' + titleP(t) + '</div>'
+    + (live ? '<button class="bigtime" data-act="runBack" aria-label="חזרה לטיימר"><span class="nowtimer">' + mmss(Run.left) + '</span></button>' : '<div class="bigtime dim">' + (t.mins ? t.mins + ' ד׳' : '') + '</div>')
+    + (live ? '<button class="tdy-go" data-act="askDone" data-id="' + t.id + '">סיימתי</button>' : '<button class="tdy-go" data-act="runStart" data-id="' + t.id + '">התחל משימה</button>')
+    + '</section>';
 }
 function nextAnchor(open, cur) { // the next fixed-time action of today, shown above the focus card
   const now = nowHM(), a = open.filter(t => t.start && (!cur || t.id !== cur.id) && t.start >= now).sort((x, y) => x.start < y.start ? -1 : 1)[0];
@@ -1277,24 +1279,16 @@ function todayDrawer(d) { // the secondary things of the day, quiet and closed, 
     + (featOn('dayextras') ? '<div class="remind" data-act="nextReminder" title="לחץ להחלפה">💬 ' + esc(reminder()) + '</div>' : '');
   return body.trim() ? '<details class="todaymore" id="todayMore" ' + (state.moreOpen ? 'open' : '') + '><summary>עוד להיום</summary>' + body + '</details>' : '';
 }
-function doView() { // the day screen: one focus, one quiet list, no clutter
-  const d = TODAY(), ts = tasksOn(d), open = ts.filter(t => !t.done), done = ts.length - open.length, cur = currentAction(), L0 = D().dayLog[dayKey()] || {};
-  const pct = ts.length ? Math.round(done / ts.length * 100) : 0, rest = execList(d).filter(t => !cur || t.id !== cur.id), queue = rest.slice(0, 2), more = rest.length - queue.length;
-  const dayBtn = featOn('hours') ? (!L0.start && !L0.end ? '<button class="tdy-link" data-act="dayStart">◀ התחלתי יום</button>' : (L0.start && !L0.end ? '<button class="tdy-link" data-act="dayEnd">🌙 לילה טוב</button>' : '')) : '';
-  const acct = '<button class="tdy-acct" data-act="account" aria-label="סנכרון וחשבון">' + (Cloud.status === 'ok' ? '☁️' : Cloud.status === 'syncing' ? '🔄' : Cloud.status === 'error' ? '⚠️' : '👤') + '</button>';
-  const empty = ts.length === 0
-    ? '<section class="tdy-now"><div class="tdy-title">היום פנוי</div><div class="tdy-info">הוסף את הפעולה הראשונה, או בחר מהמאגר בתכנון.</div><div class="tdy-acts"><button class="tdy-go" data-act="addTask">＋ פעולה חדשה</button></div></section>'
-    : '<section class="tdy-now"><div class="tdy-title">סיימת את כל הפעולות להיום</div><div class="tdy-info">אפשר לנוח, או להוסיף משהו מהמאגר בתכנון.</div></section>';
-  return '<div class="tdy"><header class="tdy-head"><div><div class="tdy-date">' + longDate(d) + '</div><h1>' + greet() + '</h1></div>' + acct + '</header>'
-    + '<div class="tdy-prog" aria-label="התקדמות היום"><div class="tdy-bar"><div style="width:' + pct + '%"></div></div><span>' + done + ' מתוך ' + ts.length + '</span></div>'
-    + nextAnchor(open, cur)
+function doView() { // focus mode: the current action and nothing else
+  const d = TODAY(), ts = tasksOn(d), open = ts.filter(t => !t.done), cur = currentAction();
+  const next = execList(d).filter(t => !cur || t.id !== cur.id)[0];
+  const soon = open.some(t => t.start && (!cur || t.id !== cur.id) && t.start >= nowHM() && toMin(t.start) - toMin(nowHM()) <= 30);
+  const empty = '<section class="tdy-now focusc"><div class="tdy-title">' + (ts.length ? 'סיימת להיום 🎉' : 'היום פנוי') + '</div><button class="tdy-go" data-act="fabMenu" data-a="addTask">＋ פעולה</button></section>';
+  return '<div class="tdy focusmode">' + todayHead(d) + modeSwitch()
     + (cur ? nowCard(cur) : empty)
-    + (queue.length ? '<div class="tdy-cap tdy-next">אחר כך</div><div class="tdy-list">' + queue.map(t => '<div class="tdy-row"><button class="tdy-chk" data-act="toggleTask" data-id="' + t.id + '" aria-label="סימון כבוצע"></button><div class="grow" data-act="taskMenu" data-id="' + t.id + '">' + (t.start ? '<span class="tdy-anch">' + IC.anchor + t.start + '</span>' : '') + esc(t.title) + '</div>' + (t.mins ? '<span class="tdy-min">' + t.mins + ' ד׳</span>' : '') + '</div>').join('')
-      + (more > 0 ? '<button class="tdy-more" data-act="setMode" data-m="plan">עוד ' + more + ' פעולות להיום</button>' : '') + '</div>' : '')
-    + '<div class="tdy-foot"><button class="tdy-link" data-act="setMode" data-m="plan">תכנון היום</button>' + dayBtn + '</div>'
-    + energyBar(d)
-    + todayDrawer(d)
-    + '</div><button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>';
+    + (next ? '<div class="afterline">אחר כך: ' + titleP(next) + (next.mins ? ' (' + next.mins + ' ד׳)' : '') + '</div>' : '')
+    + (soon ? nextAnchor(open, cur) : '')
+    + '</div>';
 }
 function chooseOther() { // pick another action to do now (the user decides, the order is only a hint)
   $('#toast').hidden = true; const cur = currentAction(), list = tasksOn(TODAY()).filter(t => !t.done && (!cur || t.id !== cur.id)).slice(0, 6);
@@ -1498,7 +1492,7 @@ function aiCard() {
 function asstHome() {
   const s = asstSess(), pf = asstPrefs(), f = asstFocus(), tn = id => (D().topics.find(t => t.id === id) || {}).title;
   const mo = f.month.map(tn).filter(Boolean), wk = f.week.map(tn).filter(Boolean);
-  return '<div class="top"><div class="row"><button class="iconbtn" data-act="goTab" data-t="more" aria-label="חזרה">' + chev('r') + '</button><div><h1>עוזר התכנון שלי</h1><div class="sub">בוא נעשה סדר במה שעל הפרק</div></div></div></div>' + devBanner() + aiCard()
+  return '<div class="top"><div class="row"><button class="iconbtn" data-act="goTab" data-t="today" aria-label="חזרה">' + chev('r') + '</button><div><h1>עוזר התכנון</h1><div class="sub">מה יושב לך על הראש?</div></div></div></div>' + devBanner() + aiCard()
     + (s ? '<div class="card focus"><div class="t"><b>שיחה שהתחלנו (' + esc((A_MODES.find(m => m[0] === s.mode) || [0, 0, ''])[2] || 'עוזר') + ')</b></div><div class="sub">אפשר להמשיך מאותו מקום</div><div class="opt" style="margin-top:8px"><button class="on" data-act="asstResume">◀ להמשיך</button><button data-act="asstDrop">להתחיל מחדש</button></div></div>' : '')
     + '<h2>במה נתמקד?</h2>' + A_MODES.map(m => '<div class="card row" data-act="asstBegin" data-m="' + m[0] + '"><span style="font-size:26px">' + m[1] + '</span><div class="grow"><div class="t"><b>' + m[2] + '</b></div><div class="sub">' + m[3] + '</div></div>' + chev('l') + '</div>').join('')
     + '<div class="card row" data-act="asstBegin" data-m="overwhelm"><span style="font-size:26px">🌊</span><div class="grow"><div class="t"><b>אני מוצף. תעזור לי לעשות סדר</b></div><div class="sub">פחות שאלות, וצעד קטן אחד</div></div>' + chev('l') + '</div>'
@@ -1672,16 +1666,30 @@ function prioView() {
   const body = G.filter(g => !pick || g[0] === pick).map(([k, l]) => { const a = of(k); return a.length ? '<div class="qhead"><b>' + l + '</b><span class="sub">' + a.length + '</span>' + (k === 'none' ? '<button class="lnk" data-act="quadAssign">סיווג מהיר</button>' : '') + '</div>' + a.map(t => taskRow(t, true)).join('') : ''; }).join('');
   return '<div class="top"><h1>כל הפעולות</h1></div>' + allSeg() + chips + (body || '<div class="empty">אין פעולות בקבוצה הזאת</div>') + '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>';
 }
-function taskRow(t, showDate) {
-  const v = t.visionId ? visionName(t.visionId) : '';
-  // Parent task; its subtasks are nested right under it.
-  const subsHtml = (t.subs && t.subs.length && !t.collapsed) ? `<div class="subs">${t.subs.map(s => `<div class="row ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${s.id}">${s.done ? '✓' : ''}</button><div class="t grow" data-act="taskMenu" data-id="${t.id}">${esc(s.title)}</div></div>`).join('')}</div>` : '';
-  return `<div class="grp" data-tid="${t.id}"><div class="card row p${effQuad(t) === 'q1' ? 2 : t.priority} ${t.done ? 'done' : ''}">
-    <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}">${t.done ? '✓' : ''}</button>
-    <div class="grow" data-act="taskMenu" data-id="${t.id}">
-      <div class="t">${hxMark(t)}${titleP(t)}</div>
-      <div class="meta">${(t.imgs || []).length ? '<span title="צילומי מסך">📎 ' + t.imgs.length + '</span>' : ''}${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : ''}${showDate && t.date ? `<span>${shortDate(t.date)}</span>` : ''}${subToggle(t)}${t.print ? '<span>🖨</span>' : ''}${spentChip(t)}${quadChip(t)}${t.inbox ? '<span>📥 נקלט</span>' : ''}${t.parked ? '<span>📦 מאגר</span>' : ''}${focusOn(t.date || '').mitId === t.id ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⭐ החשובה</span>' : ''}${t.repeat ? `<span title="${repeatLabel(t.repeat)}">🔁 ${repeatLabel(t.repeat)}</span>` : ''}${v ? `<span class="chip">${esc(v)}</span>` : ''}</div>
-    </div>${t.done ? '' : `<button class="playbtn" data-act="runStart" data-id="${t.id}" aria-label="התחל עכשיו">◀</button>`}</div>${subsHtml}</div>`;
+const expSet = () => (state.exp = state.exp || new Set());
+const chip = (txt, cls = '') => '<span class="chip ' + cls + '">' + txt + '</span>';
+function taskChips(t) {
+  const T = TODAY(), v = t.visionId ? visionName(t.visionId) : '';
+  return (t.date ? chip('📅 ' + (t.date === T ? 'היום' : t.date === addDays(T, 1) ? 'מחר' : shortDate(t.date))) : '')
+    + (t.start ? chip(IC.anchor + t.start, 'blue') : '')
+    + (t.mins ? chip('⏱ ' + t.mins + ' ד׳') : '')
+    + (focusOn(t.date || '').mitId === t.id ? chip('⭐ החשובה', 'warm') : '')
+    + (t.brainless ? chip('⚡ Brainless', 'warm') : '')
+    + quadChip(t) + spentChip(t)
+    + (t.repeat ? chip('🔁 ' + repeatLabel(t.repeat)) : '')
+    + ((t.imgs || []).length ? chip('📎 ' + t.imgs.length) : '')
+    + (t.inbox ? chip('📥 נקלט') : '') + (t.parked ? chip('📦 מאגר') : '')
+    + (v ? chip(esc(v)) : '');
+}
+const subRows = t => (t.subs && t.subs.length) ? '<div class="subs">' + t.subs.map(s => '<div class="row ' + (s.done ? 'done' : '') + '"><button class="check ' + (s.done ? 'on' : '') + '" data-act="subToggle" data-id="' + t.id + '" data-sid="' + s.id + '">' + (s.done ? '✓' : '') + '</button><div class="t grow">' + esc(s.title) + '</div></div>').join('') + '</div>' : '';
+// the expandable area under a row; `extra` adds screen-specific buttons
+const rowMore = (t, extra = '') => '<div class="trx"><div><div class="trin"><div class="chips">' + taskChips(t) + '</div>' + (t.notes ? '<div class="sub trnotes">' + esc(t.notes) + '</div>' : '') + subRows(t)
+  + '<div class="tracts">' + (t.done ? '' : '<button class="btn sm" data-act="runStart" data-id="' + t.id + '">התחל</button>') + extra + '<button class="btn sm ghost" data-act="taskMenu" data-id="' + t.id + '">עריכה ועוד</button></div></div></div></div>';
+function taskRow(t) {
+  const open = expSet().has(t.id);
+  return `<div class="grp tr ${open ? 'open' : ''}" data-tid="${t.id}"><div class="card row ${t.done ? 'done' : ''}">
+    <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}" aria-label="סימון כבוצע">${t.done ? '✓' : ''}</button>
+    <div class="grow" data-act="rowTog" data-id="${t.id}" role="button" tabindex="0" aria-expanded="${open}"><div class="t">${hxMark(t)}${titleP(t)}</div></div></div>${rowMore(t)}</div>`;
 }
 function habitRow(h, d) {
   const on = habitDone(h, d), v = h.visionId ? visionName(h.visionId) : '';
@@ -1705,13 +1713,11 @@ function doneBoard() {
     <div class="sub" style="margin:6px 0">${n} פעולות שבוצעו, מהאחרון לראשון.</div>
     ${keys.map(k => { const sp = by[k].reduce((s, t) => s + (t.spent || 0), 0); return `<h2>${lbl(k)} (${by[k].length})${sp >= 60 ? ' · ⏱ ' + spentTxt(sp) : ''}</h2>${by[k].map(t => taskRow(t, false)).join('')}`; }).join('') ||'<div class="empty">עוד לא בוצעו פעולות</div>'}`;
 }
-function upCard(t, showDate) {
-  const v = t.brainless ? '<span class="chip" style="background:var(--warn-bg);color:var(--warn-ink)">⚡ Brainless</span>' : '';
-  const subs = (t.subs && t.subs.length && !t.collapsed) ? `<div class="usubs">${t.subs.map(s => `<div class="urow ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${s.id}">${s.done ? '✓' : ''}</button><div class="t grow" data-act="taskMenu" data-id="${t.id}">${esc(s.title)}</div></div>`).join('')}</div>` : '';
-  return `<div class="ucard p${t.priority} ${t.done ? 'done' : ''}" data-task="${t.id}"><div class="urow">
-    <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}">${t.done ? '✓' : ''}</button>
-    <div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${titleP(t)}</div>
-    <div class="meta">${t.start ? `<span class="chip" style="background:var(--info-bg);color:var(--info-ink);font-weight:600" title="עוגן: שעת התחלה קבועה">${IC.anchor}${t.start}</span>` : ''}${v}${showDate && t.date ? `<span style="color:var(--danger)">${shortDate(t.date)}</span>` : ''}${subToggle(t)}</div></div></div>${subs}</div>`;
+function upCard(t) {
+  const open = expSet().has(t.id);
+  return `<div class="ucard tr ${open ? 'open' : ''} ${t.done ? 'done' : ''}" data-task="${t.id}"><div class="urow">
+    <button class="check ${t.done ? 'on' : ''}" data-act="toggleTask" data-id="${t.id}" aria-label="סימון כבוצע">${t.done ? '✓' : ''}</button>
+    <div class="grow" data-act="rowTog" data-id="${t.id}" role="button" tabindex="0" aria-expanded="${open}"><div class="t">${titleP(t)}</div></div></div>${rowMore(t)}</div>`;
 }
 const upCol = (drop, head, count, body, extra = '') => `<section class="ucol${count === 0 ? ' emp' : ''}" data-drop="${drop}"><div class="uhead"><b>${head}</b><span class="sub">${count}</span>${extra}</div>${body}</section>`;
 
@@ -1919,36 +1925,40 @@ function pmMap() {
     ${pmWorldOn() ? pmWorld() : list.length ? `<div id="pmcards">${list.map(pmCard).join('')}</div>` : `<div class="empty">${D().projects.length ? 'אין פרויקטים שמתאימים לסינון הזה' : 'עוד אין פרויקטים. אפשר להתחיל מאחד שחשוב לך'}</div>`}`;
 }
 function pmDetail(p) {
-  const f = pmFocusTask(p), st = pmStatus(p), s = projState(p), open = pmOrdered(p), done = s.ts.filter(t => t.done), a = pmArea(p), wasF = p.focusTaskId && !f && findTask(p.focusTaskId);
+  const f = pmFocusTask(p), s = projState(p), open = pmOrdered(p), done = s.ts.filter(t => t.done), pct = pmPct(p);
+  const tab = pmTabOf(p), boxes = [guideBox(p), dilemmaBox(p), subBox(p)], shown = boxes.filter(x => x.panel);
   const rowH = t => {
-    const subs = (t.subs && t.subs.length && !t.collapsed) ? `<div class="subs">${t.subs.map(x => `<div class="row ${x.done ? 'done' : ''}"><button class="check ${x.done ? 'on' : ''}" data-act="subToggle" data-id="${t.id}" data-sid="${x.id}">${x.done ? '✓' : ''}</button><div class="t grow" data-act="taskMenu" data-id="${t.id}">${esc(x.title)}</div></div>`).join('')}</div>` : '';
-    return `<div class="pmrow ${p.focusTaskId === t.id ? 'isfocus' : ''}" data-tid="${t.id}"><div class="card row ${t.milestone ? 'mile' : ''}"><span class="pmgrip" aria-label="גרור לשינוי סדר" title="גרור לשינוי סדר">⋮⋮</span>
-      <button class="check" data-act="toggleTask" data-id="${t.id}"></button>
-      <div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${t.milestone ? '⭐ ' : ''}${esc(t.title)}</div><div class="meta">${t.date ? `<span>📅 ${t.date === TODAY() ? 'היום' : shortDate(t.date)}</span>` : ''}${subToggle(t)}${p.focusTaskId === t.id ? '<span class="chip">🎯 מיקוד השבוע</span>' : ''}</div></div>
-      <div class="pmtools"><button class="pmmini ${t.milestone ? 'on' : ''}" data-act="pmMile" data-id="${t.id}" aria-label="אבן דרך" title="אבן דרך">⭐</button><button class="pmmini ${p.focusTaskId === t.id ? 'on' : ''}" data-act="pmFocusTask" data-id="${t.id}" aria-label="מיקוד השבוע" title="מיקוד השבוע">🎯</button><button class="pmmini" data-act="pmToday" data-id="${t.id}" aria-label="העבר להיום" title="העבר למשימות היום">📥</button></div></div>${subs}</div>`;
+    const isF = p.focusTaskId === t.id, o = expSet().has(t.id);
+    const tools = '<button class="pmmini ' + (t.milestone ? 'on' : '') + '" data-act="pmMile" data-id="' + t.id + '" aria-label="אבן דרך" title="אבן דרך">⭐</button><button class="pmmini ' + (isF ? 'on' : '') + '" data-act="pmFocusTask" data-id="' + t.id + '" aria-label="מיקוד השבוע" title="מיקוד השבוע">🎯</button><button class="pmmini" data-act="pmToday" data-id="' + t.id + '" aria-label="העבר להיום" title="העבר להיום">📥</button>';
+    return `<div class="pmrow tr ${o ? 'open' : ''} ${isF ? 'isfocus' : ''}" data-tid="${t.id}"><div class="card row ${t.milestone ? 'mile' : ''}"><span class="pmgrip" aria-label="גרור לשינוי סדר" title="גרור לשינוי סדר">⋮⋮</span>
+      <button class="check" data-act="toggleTask" data-id="${t.id}" aria-label="סימון כבוצע"></button>
+      <div class="grow" data-act="rowTog" data-id="${t.id}" role="button" tabindex="0" aria-expanded="${o}"><div class="t">${esc(t.title)}</div></div></div>${rowMore(t, tools)}</div>`;
   };
-  const field = (l, v) => v ? `<div class="pmfield"><span>${l}</span><div>${v}</div></div>` : '';
-  const boxes = [guideBox(p), dilemmaBox(p), subBox(p)], pct = pmPct(p);
-  const meta = [a ? esc(a.icon + ' ' + a.name) : 'ללא תחום', pct === null ? '' : pct + '%', '⏳ ' + pmLeft(p), p.start ? 'התחלה ' + shortDate(p.start) : '', p.hours ? p.hours + ' שעות בשבוע' : ''].filter(Boolean).join(' · ');
-  return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה למפה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="pmMore" data-id="${p.id}" aria-label="עוד" title="עוד">⋯</button></div></div>
-    <div class="pmsum">${p.outcome ? `<div class="pmoutcome">${esc(p.outcome)}</div>` : ''}<div class="sub">${pmParent(p) ? `<button type="button" class="lnk" data-act="pmOpen" data-id="${pmParent(p).id}">📂 ${esc(pmParent(p).title)}</button> · ` : ''}${meta}</div></div>
-    <div class="pmchips"><select class="pmchip" data-pmset="status" aria-label="סטטוס">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select><select class="pmchip" data-pmset="prio" aria-label="עדיפות"><option value="">עדיפות</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${boxes.map(x => x.chip).join('')}</div>
-    ${boxes.map(x => x.panel).join('')}
-    ${pmTabs(p)}
-    ${pmNotesPeek(p)}
-    ${pmTabOf(p) === 'notes' ? pmNotes(p) : pmTabOf(p) === 'lists' ? pmListsTab(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
-      : `${wasF ? '<div class="sub"><b>🎉 הפעולה המרכזית של השבוע הושלמה</b></div>' : ''}`}
-    <div class="pmlinks">${f ? '' : `<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">${wasF ? '🎯 בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button>`}${(p.tl && p.tl.length) ? '' : `<button class="lnk" data-act="tlAdd" data-p="${p.id}">🗓 ＋ ציר זמן</button>`}</div>
-    ${(p.tl && p.tl.length) ? '<div class="row" style="margin-top:12px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>' + projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : ''}
-    <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
-    <div class="opt" style="margin:8px 0"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button>${p.parentId ? '' : `<button data-act="pmNewSub" data-id="${p.id}">📂 ＋ תת פרויקט</button>`}</div>
-    <div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות. התקדמות תוצג כשיהיו</div>'}</div>
-    ${open.length > 1 ? '<div class="sub" style="text-align:center">גרור את ⋮⋮ כדי לשנות סדר · ⭐ אבן דרך (נחשבת פי 3 בהתקדמות) · 🎯 מיקוד · 📥 למשימות היום</div>' : ''}
-    ${pmHistory(p)}
-    ${done.length ? `<details class="pmdone"><summary>הושלמו (${done.length})</summary>${done.map(t => `<div class="card row done"><button class="check on" data-act="toggleTask" data-id="${t.id}">✓</button><div class="grow" data-act="taskMenu" data-id="${t.id}"><div class="t">${t.milestone ? '⭐ ' : ''}${esc(t.title)}</div></div></div>`).join('')}</details>` : ''}`}`;
+  const tabBtn = (k, l) => '<button class="' + (tab === k ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="' + k + '">' + l + '</button>';
+  let body;
+  if (tab === 'notes') body = pmNotes(p) + pmListsTab(p);
+  else if (tab === 'done') body = (done.length ? done.map(t => taskRow(t)).join('') : '<div class="empty">עוד אין הישגים</div>') + pmHistory(p);
+  else body = (f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div></div>` : '')
+    + `<div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות</div>'}</div>`
+    + ((p.tl && p.tl.length) ? '<h2>ציר זמן</h2>' + projTl(p) : '');
+  return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><button class="iconbtn" data-act="pmMore" data-id="${p.id}" aria-label="עוד אפשרויות" title="עוד">⋯</button></div>
+    <div class="pmprog"><div class="bar thin"><div style="width:${pct === null ? 0 : pct}%"></div></div><span class="sub">${pct === null ? '' : pct + '%'}</span></div>
+    ${p.outcome ? `<div class="pmoutcome">${esc(p.outcome)}</div>` : ''}
+    ${pmParent(p) ? `<button type="button" class="lnk" data-act="pmOpen" data-id="${pmParent(p).id}">📂 ${esc(pmParent(p).title)}</button>` : ''}
+    <button class="btn wide" data-act="projAddTask" data-id="${p.id}">＋ פעולה</button>
+    ${shown.length ? '<div class="pmchips">' + shown.map(x => x.chip).join('') + '</div>' + shown.map(x => x.panel).join('') : ''}
+    <div class="seg pmtabs">${tabBtn('act', 'משימות')}${tabBtn('notes', 'הערות ורשימות')}${tabBtn('done', 'הישגים')}</div>
+    ${body}`;
+}
+function pmMenu(p) {
+  const it = (w, ic, l, extra = '') => `<button class="nmitem" data-act="pmm" data-w="${w}" data-id="${p.id}" ${extra}><span class="nmic">${ic}</span>${l}</button>`;
+  const st = pmStatus(p);
+  sheet(`<h1>${esc(p.title)}</h1><div class="nmlist">${it('projBulk', '📋', 'הזנה מרוכזת')}${it('projAssign', '🔗', 'שיוך פעולות קיימות')}${p.parentId ? '' : it('pmNewSub', '📂', 'תת-פרויקט')}${pmKids(p).length ? it('pmSec', '🗂', 'תתי-הפרויקטים', 'data-s="sub"') : ''}${it('tlAdd', '🗓', 'ציר זמן', 'data-p="' + p.id + '"')}${it('pmFocusSet', '🎯', 'מיקוד לשבוע')}${it('pmSec', '🧭', 'מה מוביל אותי', 'data-s="guide"')}${it('pmSec', '🧩', 'דילמה', 'data-s="dl"')}${it('pmEdit', '✏️', 'עריכת הפרויקט')}${it('delProjectSheet', '🗑', 'מחיקת הפרויקט')}</div>
+    <div class="two"><select class="pmchip" data-pmset="status" aria-label="סטטוס">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select><select class="pmchip" data-pmset="prio" aria-label="עדיפות"><option value="">עדיפות</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`);
 }
 /* ---------- Project notes: free-text notes kept inside a project (tab next to the actions) ---------- */
-const pmTabOf = p => { const t = (state.pmTabs || {})[p.id]; return t === 'notes' || t === 'lists' ? t : 'act'; };
+const pmTabOf = p => { const t = (state.pmTabs || {})[p.id]; return t === 'lists' ? 'notes' : t === 'notes' || t === 'done' ? t : 'act'; };
 const pmLists = p => D().lists.filter(l => l.projectId === p.id);
 const pmTabs = p => '<div class="seg pmtabs" style="margin:8px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'lists' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="lists">📋 רשימות' + (pmLists(p).length ? ' (' + pmLists(p).length + ')' : '') + '</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
 const pmNotes = p => '<div class="opt" style="margin:8px 0"><button data-act="pmNoteEdit" data-p="' + p.id + '">＋ הערה חדשה</button></div>'
@@ -2299,7 +2309,7 @@ const FEATURES = [ // key, icon, title, what it is
   ['habits', '🔁', 'הרגלים', 'מעקב הרגלים קבועים'],
   ['goals', '🎯', 'יעדים ותגמולים', 'יעדים לאורך זמן עם תגמול'],
   ['lists', '📝', 'רשימות', 'רשימות חופשיות'],
-  ['cheer', '💪', 'עידוד', 'משפטים מחזקים (בניווט התחתון)'],
+  ['cheer', '💪', 'עידוד', 'משפט מחזק ב"היום" בבוקר'],
   ['journal', '📓', 'יומן', 'רישום יומי של ניצחונות ומחשבות'],
   ['rhythm', '🕒', 'מקצב היום', 'הפסקות, ארוחות ותזכורות לאורך היום'],
   ['week', '🧭', 'חזון שבועי', 'תוצאות השבוע, סיכום ותכנון'],
@@ -2331,13 +2341,10 @@ const DAYF = [ // the Today screen
   ['org', '🗂', 'ארגון יומי', 'כרטיס "ארגון" ברשימת היום'],
   ['dayextras', '🧰', 'כלים נוספים', 'הדפסה, "מה מעסיק אותי", תזכורת ו"הזנה מרוכזת"']
 ];
-const FEAT_DEF = { dayNote: 0, morningVisual: 0, morningReview: 0, tasksMatrix: 0, taskFilters: 0, upFilter: 0, upPrint: 0, upHint: 0, mapTools: 0, viewMonth: 0, viewAll: 0, carry: 0, maplink: 0, hours: 0, org: 0, dayextras: 0, habits: 1, goals: 1, lists: 1, cheer: 0, journal: 0, rhythm: 0, week: 0, dayrewards: 0, assistant: 0, vision: 0 };
+const FEAT_DEF = { dayNote: 0, morningVisual: 0, morningReview: 0, tasksMatrix: 0, taskFilters: 0, upFilter: 0, upPrint: 0, upHint: 0, mapTools: 0, viewMonth: 0, viewAll: 0, carry: 0, maplink: 0, hours: 0, org: 0, dayextras: 0, habits: 1, goals: 1, lists: 1, cheer: 0, journal: 1, rhythm: 1, week: 0, dayrewards: 0, assistant: 1, vision: 1 };
 const featOn = k => { const f = (D().assist || {}).features; return k in FEAT_DEF ? (f && k in f ? !!f[k] : !!FEAT_DEF[k]) : true; }; // tasks, projects, map, upcoming: always on
 const featCount = k => ({ habits: () => D().habits.length, goals: () => D().goals.length, lists: () => D().lists.length, journal: () => journalDays().length, rhythm: () => D().rhythm.length, dayrewards: () => D().dayRewards.length, assistant: () => D().topics.length, vision: () => D().visions.length }[k] || (() => 0))();
-function applyFeatures() {
-  const nav = document.querySelector('#nav [data-tab="cheer"]'); if (nav) nav.hidden = !featOn('cheer');
-  const i = MORE_TABS.indexOf('cheer'); if (!featOn('cheer') && i < 0) MORE_TABS.push('cheer'); else if (featOn('cheer') && i >= 0) MORE_TABS.splice(i, 1);
-}
+function applyFeatures() {}
 function featSheet() {
   sheet('<h1>🎛 ניהול תכונות</h1><div class="sub" style="margin-bottom:8px">מה שכבוי מוסתר מהתפריטים ומהמסכים, ושום נתון לא נמחק. אפשר להדליק בכל רגע.</div>'
     + FEATURES.map(([k, ic, t, d]) => { const on = featOn(k), n = featCount(k); return '<div class="card row"><span style="font-size:22px">' + ic + '</span><div class="grow"><div class="t"><b>' + t + '</b></div><div class="meta">' + d + (n ? ' · ' + n + ' פריטים' : '') + '</div></div><button class="featsw ' + (on ? 'on' : '') + '" data-act="featToggle" data-k="' + k + '" aria-pressed="' + on + '" aria-label="' + t + '">' + (on ? 'פעיל' : 'כבוי') + '</button></div>'; }).join('')
@@ -2349,40 +2356,7 @@ function featSheet() {
     + '<div class="actions"><button class="btn" data-act="close">סגור</button></div>');
 }
 const views = {
-  today() {
-    if (state.mode === 'do' && state.date === TODAY()) return doView();
-    const d = state.date, ts = tasksOn(d), hs = habitsOn(d);
-    const isToday = d === TODAY(); // the daily "ארגון" ritual counts as one item on today's list
-    const total = ts.length + hs.length + (isToday && featOn('org') ? 1 : 0), done = ts.filter(t => t.done).length + hs.filter(h => habitDone(h, d)).length + (isToday && featOn('org') && orgDone(d) ? 1 : 0);
-    const pct = total ? Math.round(done / total * 100) : 0;
-    const remaining = ts.filter(t => !t.done).reduce((a, t) => a + (t.mins || 0), 0) + hs.filter(h => !habitDone(h, d)).reduce((a, h) => a + (h.mins || 0), 0);
-    const L0 = isToday ? (D().dayLog[dayKey()] || {}) : {}, est = isToday && remaining ? estimateEnd(remaining) : '';
-    const visTop = isToday && !D().visual[d] && new Date().getHours() < 11, rs = isToday ? rewardState(d) : {}, rewardTop = isToday && rs.rule && rs.achieved && !rs.claimed;
-    const hAct = hs.filter(h => !habitDone(h, d)).length;
-    const html = `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">${longDate(d)}</div><h1>${isToday ? greet() : 'יום נבחר'}</h1></div><div class="tdy-nav">${featOn('dayextras') ? '<button class="tdy-acct" data-act="printDayAll" aria-label="הדפסת פעילות היום">🖨</button>' : ''}<button class="tdy-acct" data-act="shift" data-n="-1" aria-label="היום הקודם">${chev('r')}</button>${isToday ? '' : '<button class="tdy-acct wide" data-act="goToday">היום</button>'}<button class="tdy-acct" data-act="shift" data-n="1" aria-label="היום הבא">${chev('l')}</button><button class="tdy-acct" data-act="account" aria-label="סנכרון וחשבון">${Cloud.status === 'ok' ? '☁️' : Cloud.status === 'syncing' ? '🔄' : Cloud.status === 'error' ? '⚠️' : '👤'}</button></div></header>
-      <div class="tdy-prog" aria-label="התקדמות היום"><div class="tdy-bar"><div style="width:${pct}%"></div></div><span>${done} מתוך ${total}${remaining ? ` · ${remaining} ד׳` : ''}</span></div>
-      ${isToday && featOn('hours') ? `<div class="tdy-hours">${'<button class="iconbtn" data-act="dayEdit" aria-label="עריכת שעת התחלה וסיום">✏️ שעות</button>'}${!L0.start && !L0.end ? '<button class="iconbtn endday" data-act="dayStart">◀ התחלתי יום</button>' : ''}${L0.start && !L0.end ? '<button class="iconbtn endday" data-act="dayEnd">🌙 לילה טוב</button>' : ''}${L0.end ? '<button class="iconbtn" data-act="dayReopen" aria-label="פתח את היום מחדש">↺ פתח מחדש</button>' : ''}${(L0.start || est) ? `<div class="sub">${L0.start ? 'התחלת ב-' + L0.start : ''}${L0.end ? ` · סיימת ב-${L0.end} · משך ${fmtDur(dayDurMin(L0))}` : ''}${!L0.end && L0.start && est ? ' · ' : ''}${!L0.end && est ? `סיום משוער ${est}` : ''}</div>` : ''}</div>` : ''}
-      ${isToday ? modeSwitch() : ''}
-      ${isToday ? syncHint() : ''}
-      ${isToday ? breathCard(d) : ''}
-      ${visTop ? visualCard(d) : ''}
-      ${rhythmStrip(d, 'near')}
-      ${rewardTop ? rewardCard(d) : ''}
-      ${energyBar(d)}
-      ${hxOn() && d === TODAY() ? hxFocusNote(d) : focusCard(d)}
-      <div class="tdy-cap tdy-next">פעולות להיום${ts.length ? ' · ' + ts.filter(t => !t.done).length : ''}</div>${isToday && featOn('carry') && yesterdayLeft().length ? '<button class="btn ghost more3" style="margin:0 0 8px" data-act="carryOver">⏩ העבר להיום את מה שלא בוצע אתמול (' + yesterdayLeft().length + ')</button>' : ''}${isToday && featOn('org') && !orgDone(d) ? orgCard() : ''}${tasksBlock(d, ts)}
-      ${hs.some(h => !habitDone(h, d)) ? `<div class="tdy-cap">הרגלים · ${hs.filter(h => !habitDone(h, d)).length}</div>${hs.filter(h => !habitDone(h, d)).map(h => habitRow(h, d)).join('')}` : ''}
-      ${doneSection(d, ts, hs)}
-      ${isToday ? '' : `<details class="todaymore" id="todayMore" ${state.moreOpen ? 'open' : ''}><summary>עוד ליום הזה</summary>
-       ${featOn('dayextras') ? `<div class="opt" style="margin:6px 0"><button data-act="asstToday">💬 מה מעסיק אותי היום?</button></div>` : ''}
-       ${dayCard(d)}${visTop ? '' : visualCard(d)}${rewardTop ? '' : rewardCard(d)}${rhythmStrip(d, 'rest')}
-       ${featOn('dayextras') ? `<div class="remind" data-act="nextReminder" title="לחץ להחלפה">💬 ${esc(reminder())}</div>` : ''}
-       ${featOn('dayextras') ? `<div class="opt" style="margin-bottom:6px"><button data-act="printDayAll">🖨 הדפס את כל פעולות היום</button><button data-act="printDay">🖨 רק פתוחות/מסומנות</button><button data-act="addBulk">📋 הזנה מרוכזת</button></div>` : ''}
-       ${featOn('dayNote') ? `<h2>פתק יומי</h2><textarea id="note" placeholder="מחשבות, סיכום, דברים לזכור...">${esc(D().notes[d] || '')}</textarea>` : ''}
-      </details>`}
-      </div><button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>`;
-    return hxWrap(html, d);
-  },
+  today() { return todayView(); },
   upcoming() {
     // Todoist-style board in three modes: days (rolling), week, month. Everything is laid out right-to-left.
     const T = TODAY(), mode = state.upMode;
@@ -2393,7 +2367,8 @@ const views = {
     const ymList = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 2 + i); return fmt(d).slice(0, 7); });
     if (!ymList.includes(curYM)) { ymList.push(curYM); ymList.sort(); }
     const monthSel = `<select id="upMonth" style="width:auto">${ymList.map(v => { const [y, m] = v.split('-').map(Number); return `<option value="${v}" ${v === curYM ? 'selected' : ''}>${MONTHS[m - 1]} ${y}</option>`; }).join('')}</select>`;
-    const navRow = lbl => `<div class="row" style="margin:6px 0 10px"><button class="iconbtn" data-act="upNav" data-n="-1" aria-label="הקודם">${chev('r')}</button><b class="grow" style="text-align:center">${lbl}</b><button class="iconbtn" data-act="upNav" data-n="1" aria-label="הבא">${chev('l')}</button></div>`;
+    const modes = [['day', 'יום'], ['three', '3 ימים'], ['week', 'שבוע'], ...(featOn('viewMonth') ? [['month', 'חודש']] : []), ...(featOn('viewAll') ? [['days', 'כל הימים']] : [])];
+    const navRow = lbl => `<div class="upbar"><button class="iconbtn" data-act="upNav" data-n="-1" aria-label="הקודם">${chev('r')}</button><b>${lbl}</b><button class="iconbtn" data-act="upNav" data-n="1" aria-label="הבא">${chev('l')}</button><span class="grow"></span><button class="iconbtn" data-act="upViewSheet" aria-label="בחירת תצוגה" title="תצוגה">${lineSvg(LI['🗓'])}</button></div>`;
     if ((mode === 'month' && !featOn('viewMonth')) || (mode === 'days' && !featOn('viewAll'))) { state.upMode = 'three'; return views.upcoming(); }
     let nav = '', body = '';
     if (mode === 'day') {
@@ -2430,7 +2405,6 @@ const views = {
       </div>`;
     }
     return `<div class="top"><h1>בקרוב</h1><div class="sw">${['week', 'three', 'day'].includes(mode) ? '' : monthSel}${featOn('upPrint') ? '<button class="iconbtn" data-act="printWeek">🖨 שבוע</button>' : ''}</div></div>
-      <div class="seg"><button class="segtoday" data-act="upToday">היום</button>${[['day', 'יום'], ['three', '3 ימים'], ['week', 'שבוע'], ...(featOn('viewMonth') ? [['month', 'חודש']] : []), ...(featOn('viewAll') ? [['days', 'כל הימים']] : [])].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-act="upMode" data-m="${k}">${l}</button>`).join('')}</div>
       ${upOrgBanner()}
       ${featOn('upFilter') ? filterBar() : ''}
       ${nav}${body}
@@ -2530,39 +2504,9 @@ const views = {
     }
     state.tab = 'tasks'; state.allMode = 'projects'; return projectsBoard();
   },
-  more() {
-    const gs = D().goals.map(goalState), activeG = gs.filter(s => !s.achieved && !s.missed).length;
-    const wait = D().goals.filter(g => g.reward && !g.claimed && goalState(g).achieved).length;
-    const item0 = (t, icon, title, sub) => `<div class="tdy-item" data-act="goTab" data-t="${t}"><span class="ico">${lineIcon(icon)}</span><div class="grow"><div class="t">${title}</div><div class="meta">${sub}</div></div>${chev('l')}</div>`;
-    const item = (t, ...a) => featOn(t) ? item0(t, ...a) : '';
-    return `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">Do It</div><h1>עוד</h1></div></header>
-      ${item0('momentum', '⚡', 'מומנטום', momSub())}
-      ${['journal', 'rhythm', 'week', 'dayrewards'].some(featOn) ? '<div class="tdy-sect">יומי</div>' : ''}
-      ${item('journal', '📓', 'יומן', `${journalDays().length} ימים עם רישום`)}
-      ${item('rhythm', '🕒', 'מקצב היום', `${D().rhythm.length} הפסקות · שעות התחלה וסיום`)}
-      ${item('week', '🧭', 'חזון שבועי', 'תוצאות השבוע, סיכום ותכנון')}
-      ${item('dayrewards', '🎁', 'תגמולים יומיים', `${D().dayRewards.length} תגמולים ברשימה`)}
-      ${item('tasks', '✅', 'פעולות ופרויקטים', [D().tasks.filter(t => !t.done).length ? D().tasks.filter(t => !t.done).length + ' פעולות פתוחות' : '', D().projects.length ? D().projects.length + ' פרויקטים' : ''].filter(Boolean).join(' · ') || 'כל הפעולות במקום אחד')}
-      ${item0('mantra', '🎵', 'מנטרת בוקר', breathDone(TODAY()) ? 'שרת היום ✓ · אפשר לשיר שוב' : 'עוד לא שרת היום · לחץ לשיר')}
-      ${item0('plan', '🌳', 'תוכנית 3 חודשים', planSub())}
-      ${item0('eff', '⏱', 'יעילות', 'זמן בפועל מול הערכה, מיקוד והשעות החזקות שלי')}
-      ${item0('know', '📚', 'המוח השני', D().knowledge.length ? D().knowledge.length + ' פריטים שמורים' : 'כל מה שחשוב לי, במקום אחד')}
-      ${item('assistant', '🧠', 'עוזר התכנון שלי', `${D().topics.length} נושאים בזיכרון`)}
-      ${featOn('vision') ? '<div class="tdy-sect">אישי</div>' : ''}
-      ${item('vision', '🌟', 'חזון', `${D().visions.length} פריטים`)}
-      <div class="tdy-sect">חשבון והגדרות</div>
-      <div class="tdy-item" data-act="moreSettings"><span class="ico">${lineIcon('⚙️')}</span><div class="grow"><div class="t">הגדרות</div><div class="meta">הודעות, מנטרה, עיצוב, תכונות וגרסה</div></div><span style="display:inline-block;transform:rotate(${state.moreSet ? -90 : 0}deg);transition:transform .2s">${chev('l')}</span></div>
-      ${state.moreSet ? `<div class="moreset">
-      <div class="card"><div class="t"><b>🔔 רמת הודעות</b></div><select id="notifySel" style="margin-top:6px">${NOTIFY.map(([v, l]) => '<option value="' + v + '" ' + (notifyLevel() === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select><div class="sub" id="notifyDesc" style="margin-top:6px">${(NOTIFY.find(x => x[0] === notifyLevel()) || NOTIFY[1])[2]}</div></div>
-      <div class="tdy-item" data-act="featSheet"><span class="ico">${lineIcon('🎛')}</span><div class="grow"><div class="t">ניהול תכונות</div><div class="meta">מה מוצג ומה מוסתר באפליקציה</div></div>${chev('l')}</div>
-      ${breathSettingsCard()}
-      ${pushCard()}
-      ${dzCard()}
-      <div class="card row"><div class="grow"><div class="t">גרסה ${APP_VERSION}</div><div class="sub">אם נראה שהאפליקציה לא מעודכנת, לחץ כדי לנקות את המטמון ולטעון מחדש</div></div><button class="iconbtn" data-act="refreshApp">🔄 רענון</button></div>
-      <div class="card row"><div class="grow"><div class="t">גיבוי לקובץ</div><div class="sub">שומר את כל הנתונים שבמכשיר הזה לקובץ</div></div><button class="iconbtn" data-act="exportData">⬇️ הורדה</button></div>
-      </div>` : ''}
-      <div class="tdy-item" data-act="account"><span class="ico">${lineIcon('☁️')}</span><div class="grow"><div class="t">כניסה וסנכרון</div><div class="meta">${Cloud.user ? esc(Cloud.user.email) : 'לא מחובר'}</div></div>${chev('l')}</div></div>`;
-  },
+  more() { return libraryView(); },
+  library() { return libraryView(); },
+  settings() { return settingsView(); },
   eff() {
     const T = TODAY(), R = state.effR || 7, from = addDays(T, -(R - 1)), all = D().tasks;
     const inR = all.filter(t => t.done && t.doneAt && t.doneAt >= from && t.doneAt <= T), tr = inR.filter(t => (t.spent || 0) >= 60), est = tr.filter(t => t.mins > 0);
@@ -2589,7 +2533,7 @@ const views = {
       ${dev.length ? '<div class="tdy-cap">הפער הגדול ביותר בין הערכה למציאות</div>' + dev.map(t => '<div class="card"><div class="t">' + esc(t.title) + '</div><div class="sub">הערכת ' + t.mins + ' דק׳ · לקח ' + spentTxt(t.spent) + '</div>' + bar(Math.min(100, t.spent / (t.mins * 60) * 50), t.spent > t.mins * 60 ? 'var(--danger)' : 'var(--accent)') + '</div>').join('') : ''}
       ${hSum ? '<div class="tdy-cap">באיזו שעה אני מסיים משימות</div><div class="card"><div style="display:flex;align-items:flex-end;gap:2px;height:70px;direction:ltr">' + hrs.map((n, h) => '<div title="' + h + ':00 · ' + n + '" style="flex:1;background:var(--accent);opacity:' + (n ? 1 : .15) + ';height:' + (n ? Math.max(8, n / hMax * 100) : 4) + '%"></div>').join('') + '</div><div style="display:flex;justify-content:space-between;direction:ltr" class="sub"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div><div class="sub">הכי הרבה סיימת בין ' + pk + ':00 ל-' + (pk + 1) + ':00. כדאי לשבץ אז את המשימות הקשות.</div></div>' : ''}
       ${Object.keys(byQ).length ? '<div class="tdy-cap">לאן הולך הזמן</div><div class="card">' + Object.keys(byQ).sort().map(k => { const q = quadOf(k); return '<div class="sub" style="margin-top:6px">' + (q ? q[1] : 'לא סווג') + ' · ' + spentTxt(byQ[k]) + (tot ? ' (' + Math.round(byQ[k] / tot * 100) + '%)' : '') + '</div>' + bar(tot ? byQ[k] / tot * 100 : 0); }).join('') + '</div>' : ''}
-      <div class="sub" style="margin-top:14px;text-align:center">המטרה היא להכיר את הקצב שלך, לא לשפוט אותו.</div></div>`;
+      </div>`;
   },
   plan() {
     const P = planGet(), V = state.planV || 'tree', all = P.branches.flatMap(b => b.steps), dn = all.filter(planStepDone).length, pct = all.length ? Math.round(dn / all.length * 100) : 0;
@@ -2612,8 +2556,6 @@ const views = {
   know() {
     const n = D().knowledge.length;
     return `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">${n ? n + ' פריטים שמורים' : 'כל מה שחשוב לי, במקום אחד'}</div><h1>המוח השני</h1></div><button class="tdy-acct wide kadd" data-act="knowAdd">＋ שמור</button></header>
-      <div class="tdy-item" data-act="goTab" data-t="diary"><span class="ico">${lineIcon('📓')}</span><div class="grow"><div class="t">יומן</div><div class="meta">${D().diary.length ? (D().diary.length === 1 ? 'יום אחד ביומן' : D().diary.length + ' ימים ביומן') : 'כתיבה חופשית, יום אחרי יום'}</div></div>${chev('l')}</div>
-      ${featOn('lists') ? '<div class="tdy-item" data-act="goTab" data-t="lists"><span class="ico">' + lineIcon('📝') + '</span><div class="grow"><div class="t">רשימות</div><div class="meta">' + D().lists.length + ' רשימות</div></div>' + chev('l') + '</div>' : ''}
       <input id="kq" type="search" placeholder="חפש בכל מה ששמרת" value="${esc(state.kq || '')}" autocomplete="off" style="margin-bottom:6px">
       <div id="kres">${kList()}</div></div>`;
   },
@@ -2633,39 +2575,13 @@ const views = {
       ${featOn('cheer') ? '' : item0('cheer', '💪', 'עידוד', 'משפטים שמחזקים')}
       <div class="sub" style="margin-top:14px;text-align:center">פספוס אחד הוא לא סיבה לעצור. ממשיכים מהצעד הבא.</div></div>`;
   },
-  diary() {
-    const L = [...D().diary].sort((a, b) => a.date < b.date ? 1 : -1);
-    return '<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">' + (L.length ? (L.length === 1 ? 'יום אחד ביומן' : L.length + ' ימים ביומן') : 'מקום לכתוב בו בחופשיות') + '</div><h1>יומן</h1></div><button class="tdy-acct wide kadd" data-act="diaryNew">＋ כתוב</button></header>'
-      + (L.map(p => '<div class="tdy-cap tdy-next">' + (p.date === TODAY() ? 'היום · ' : '') + longDate(p.date) + '</div><div class="card diarycard" data-act="diaryEdit" data-d="' + p.date + '"><div style="white-space:pre-wrap">' + esc(p.text) + '</div></div>').join('') || '<div class="empty">עוד אין רישומים. הרישום הראשון יכול להיות שורה אחת.</div>') + '</div>';
-  },
-  wins() {
-    const all = allWins(), total = all.reduce((n, x) => n + x[1].length, 0), T = TODAY();
-    return `<div class="tdy tdyp"><header class="tdy-head"><div><div class="tdy-date">${total ? total + ' הצלחות עד היום' : 'כל דבר קטן נחשב'}</div><h1>ההצלחות שלי</h1></div></header>
-      <form id="winForm" class="row" style="margin-bottom:18px;gap:8px"><input id="winText" placeholder="מה הצלחתי היום? גם דבר קטן" autocomplete="off" autofocus><button class="btn">הוסף</button></form>
-      ${all.map(([d, ws]) => `<div class="tdy-cap tdy-next">${d === T ? 'היום' : longDate(d)}</div><div class="tdy-list">${ws.map(w => `<div class="tdy-row"><span aria-hidden="true">🏆</span><div class="grow">${esc(w.text)}</div><button class="tdy-acct" style="width:34px;height:34px" data-act="winDel" data-d="${d}" data-id="${w.id}" aria-label="מחק">✕</button></div>`).join('')}</div>`).join('') || '<div class="empty">עוד אין הצלחות. כתוב את הראשונה, בלי להשוות לאף אחד.</div>'}</div>`;
-  },
-  journal() {
-    const d = state.jDate, J = jEntry(d), note = D().notes[d] || '', T = TODAY();
-    const past = journalDays().filter(x => x !== d).slice(0, 30);
-    const pastRow = x => {
-      const e = jEntry(x), n = D().notes[x] || '';
-      return `<div class="card row" data-act="jOpen" data-d="${x}">${e.photo ? `<img class="jthumb" src="${e.photo}" alt="">` : ''}<div class="grow"><div class="t"><b>${longDate(x)}</b></div><div class="meta">${e.wins.length ? `<span>🏆 ${e.wins.length}</span>` : ''}<span>${esc(n.slice(0, 60))}${n.length > 60 ? '…' : ''}</span></div></div></div>`;
-    };
-    return `<div class="top"><div><h1>היומן שלי</h1><div class="sub">${longDate(d)}</div></div>
-      <div class="sw"><button class="iconbtn" data-act="jShift" data-n="-1" aria-label="היום הקודם">${chev('r')}</button><button class="iconbtn" data-act="jToday">היום</button><button class="iconbtn" data-act="jShift" data-n="1" aria-label="היום הבא" ${d >= T ? 'disabled' : ''}>${chev('l')}</button></div></div>
-      <h2>מחשבות</h2><textarea id="jnote" rows="6" placeholder="מה עבר עליך היום? מחשבות, רגשות, דברים לזכור...">${esc(note)}</textarea>
-      <h2>תמונה של היום</h2>
-      ${J.photo ? `<img class="jphoto" src="${J.photo}" alt="תמונה של היום"><div class="opt" style="margin-top:8px"><button data-act="jPhotoPick">החלף תמונה</button><button data-act="jPhotoDel">הסר</button></div>` : '<button class="btn ghost" data-act="jPhotoPick" style="width:100%">📷 הוסף תמונה</button>'}
-      <input type="file" id="jphoto" accept="image/*" hidden>
-      <h2>הצלחות 🏆</h2>
-      ${J.wins.map(w => `<div class="card row win"><span style="font-size:20px">🏆</span><div class="t grow">${esc(w.text)}</div><button class="iconbtn" data-act="jWinDel" data-id="${w.id}" aria-label="מחק">✕</button></div>`).join('') || '<div class="empty">מה הלך טוב היום? גם דבר קטן נחשב</div>'}
-      <form id="winForm" class="row" style="margin-top:10px"><input id="winText" placeholder="הצלחה חדשה" autocomplete="off"><button class="btn">הוסף</button></form>
-      ${past.length ? `<h2>ימים קודמים</h2>${past.map(pastRow).join('')}` : ''}`;
-  },
+  diary() { state.tab = 'journal'; return journalView(); },
+  wins() { state.tab = 'journal'; return journalView(); },
+  journal() { return journalView(); },
   rhythm() {
     const items = rhythmSorted();
     return `<div class="top"><h1>מקצב היום</h1></div>
-     <p class="sub">הפסקות אוכל ומנוחה שאתה קובע בעצמך. הן מופיעות ביום, ואינן פעולות ואינן נספרות בהתקדמות.</p>
+     
      ${items.map(r => `<div class="card row"><span style="font-size:22px">${r.kind === 'meal' ? '🍽' : '😌'}</span><div class="grow"><div class="t"><b>${esc(r.label)}</b></div><div class="meta"><span>${r.time}</span><span>${r.mins} ד׳</span><span>${r.kind === 'meal' ? 'ארוחה' : 'מנוחה יומית'}</span></div></div><button class="iconbtn" data-act="rhythmDel" data-id="${r.id}" aria-label="מחק">✕</button></div>`).join('') || '<div class="empty">עדיין לא הגדרת הפסקות</div>'}
      ${items.some(r => r.kind === 'rest') ? '' : '<div class="clarity"><div class="w">⚠ אין מנוחה יומית מוגדרת. מומלץ להוסיף לפחות אחת.</div></div>'}
      <h2>הפסקה חדשה</h2>
@@ -2677,12 +2593,12 @@ const views = {
      <h2>רעיונות להפסקה</h2><p class="sub">מה כיף לעשות בהפסקה. אחד מהם מוצע בכל הפסקה.</p>
      ${D().breakIdeas.map(x => '<div class="card row"><span style="font-size:20px">💡</span><div class="t grow">' + esc(x.title) + '</div><button class="iconbtn" data-act="ideaDel" data-id="' + x.id + '" aria-label="מחק">✕</button></div>').join('') || '<div class="sub">עדיין אין רעיונות משלך. עד אז מוצעים: ' + DEFAULT_IDEAS.join(', ') + '.</div>'}
      <form id="ideaForm" class="row" style="margin-top:8px"><input name="title" placeholder="רעיון חדש להפסקה" required autocomplete="off"><button class="btn">הוסף</button></form>
-     <h2>הפסקה בכל שעה</h2><p class="sub">אחרי כ-50 דקות עבודה (לפי הטיימר ופעולות שסימנת כבוצעו) תופיע הצעה ל-10 דקות הפסקה, בלי חסימה. ההצעה מופיעה כשהאפליקציה פתוחה.</p>
+     <h2>הפסקה בכל שעה</h2>${info('אחרי כ-50 דקות עבודה תופיע הצעה ל-10 דקות הפסקה, כשהאפליקציה פתוחה.')}
      <h2>שעות ההתחלה והסיום שלי</h2>${dayHistoryHTML()}`;
   },
   dayrewards() {
     const L = D().dayRewards;
-    return `<div class="top"><h1>תגמולים יומיים</h1></div><p class="sub">רשימה של תגמולים קטנים. כשאתה עומד בתנאי של היום, תבחר אחד מהם או תגריל.</p>
+    return `<div class="top"><h1>תגמולים יומיים</h1></div>${info('כשעומדים בתנאי של היום, בוחרים תגמול מהרשימה או מגרילים.')}
      ${L.map(r => `<div class="card row"><span style="font-size:22px">🎁</span><div class="t grow">${esc(r.title)}</div><button class="iconbtn" data-act="rewardDel" data-id="${r.id}" aria-label="מחק">✕</button></div>`).join('') || '<div class="empty">עדיין אין תגמולים. הוסף קפה, פרק שוקולד, סרט בערב...</div>'}
      <form id="rwForm" class="row" style="margin-top:10px"><input name="title" placeholder="תגמול חדש" required autocomplete="off"><button class="btn">הוסף</button></form>`;
   },
@@ -2693,7 +2609,7 @@ const views = {
     const mcard = t => '<div class="ucard mx" data-task="' + t.id + '" data-act="taskMenu" data-id="' + t.id + '"><div class="t">' + esc(t.title) + '</div><div class="meta">' + (t.quad ? '' : (effQuad(t) ? '<span title="עדיפות שעברה בירושה">↳ בירושה</span>' : '')) + (t.date ? '<span>' + (t.date === TODAY() ? 'היום' : shortDate(t.date)) + '</span>' : '') + ((t.diff || 0) >= 4 ? '<span>💗' + t.want + '</span>' : '') + '</div></div>';
     const cell = q => '<section class="mxcell ' + q[0] + '" data-drop="q:' + q[0] + '"><div class="mxh"><b>' + q[1] + '</b><span class="sub">' + by(q[0]).length + '</span></div>' + items(q[0]) + (by(q[0]).map(mcard).join('') || '<div class="sub mxempty">גרור לכאן</div>') + '</section>';
     return `<div class="top"><h1>כל הפעולות</h1></div>${allSeg()}
-     <p class="sub">גרור כל פעולה לריבוע שמתאים לה (בטלפון: לחיצה ארוכה ואז גרירה). לחיצה קצרה פותחת את התפריט שלה. פעולה שלא מסווגת יורשת את העדיפות של הפעולה או הפרויקט שלה.</p>
+     ${info('גרור פעולה לריבוע שמתאים לה (בטלפון: לחיצה ארוכה ואז גרירה). פעולה לא מסווגת יורשת את העדיפות של הפרויקט.')}
      <div class="mxaxis"><span>🔥 דחוף</span><span>⏳ לא דחוף</span></div>
      <div class="mx2">${QUADS.map(cell).join('')}</div>
      <section class="mxcell mxnone" data-drop="q:none"><div class="mxh"><b>📥 עוד לא סווגו</b><span class="sub">${none.length}</span></div>${none.slice(0, 60).map(mcard).join('') || '<div class="sub mxempty">🎉 כל הפעולות הפתוחות סווגו. גרור לכאן כדי להסיר סיווג.</div>'}</section>
@@ -2759,8 +2675,7 @@ function render() {
   document.body.classList.toggle('skyfull', hxOn() && state.tab === 'map'); // the sky is only vivid on the map and project screens; work screens stay calm
   document.body.classList.toggle('hxwide', false); // the home stays a single calm column
   $('#view').innerHTML = views[state.tab]();
-  if (MORE_TABS.includes(state.tab) && state.tab !== 'assistant' && !(state.tab === 'lists' && state.openList) && !(state.tab === 'projects' && (state.openProject || state.openJob))) // back to the "עוד" menu
-    $('#view').insertAdjacentHTML('afterbegin', `<button class="iconbtn backmore" data-act="goTab" data-t="${backTo().t}" aria-label="חזרה">${chev('r')}<span style="margin-inline-start:6px">${backTo().l}</span></button>`);
+  uxChrome();
   if (DEMO) $('#view').insertAdjacentHTML('afterbegin', '<div class="demobar">מצב דמו · נתונים בדויים <button class="lnk" data-act="demoReset">אפס דמו</button></div>');
   if (boardScroll === null && $('#uboard') && state.tab === 'upcoming' && state.upMode !== 'month' && !matchMedia('(min-width:900px)').matches /* on desktop the pool is a side panel: scrolling past it would hide today behind it */) { const b = $('#uboard'), c = [...b.querySelectorAll('.ucol[data-drop]')].find(x => /^[0-9]{4}-/.test(x.dataset.drop)); if (c) b.scrollLeft += c.getBoundingClientRect().right - b.getBoundingClientRect().right + 16; }
   if (boardScroll !== null && $('#uboard')) $('#uboard').scrollLeft = boardScroll;
@@ -2784,10 +2699,7 @@ function render() {
     document.querySelectorAll(sid ? `[data-sid="${sid}"].on` : `[data-id="${id}"].on`).forEach(el => { if (!date || el.dataset.date === date) el.classList.add('pop'); });
   }
   fabClose();
-  if (!$('#view .fab') && ['upcoming', 'map', 'cheer', 'more'].includes(state.tab) && !state.pmReview) $('#view').insertAdjacentHTML('beforeend', '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>');
-  energyDock();
-  const navTab = MORE_TABS.includes(state.tab) ? 'more' : state.tab;
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === navTab));
+  uxNav();
   const of = $('#outForm');
   if (of) of.onsubmit = e => {
     e.preventDefault(); const txt = $('#outText').value.trim(); if (!txt) return;
@@ -3374,6 +3286,167 @@ function printSel() {
   printHTML(`<h1>פעולות להדפסה</h1>${ts.map(t => pRow(pTitle(t) + (t.date ? ' (' + shortDate(t.date) + ')' : ''))).join('') || '<div class="pl">אין פעולות מסומנות להדפסה</div>'}`);
 }
 
+/* ---------- UX layer: 4 tabs, segments, quick add, today, journal, library ---------- */
+const info = txt => '<details class="info"><summary aria-label="הסבר">i</summary><div>' + txt + '</div></details>';
+const TABS = {
+  today: ['today', 'assistant', 'assistmem'],
+  tasks: ['upcoming', 'tasks', 'projects', 'map', 'plan', 'matrix'],
+  progress: ['habits', 'goals', 'journal', 'wins', 'diary', 'momentum', 'dayrewards'],
+  library: ['library', 'more', 'lists', 'know', 'vision', 'week', 'eff', 'settings', 'rhythm', 'cheer']
+};
+const tabOf = t => Object.keys(TABS).find(k => TABS[k].includes(t)) || 'today';
+const progTabs = () => [['habits', 'הרגלים'], ['goals', 'יעדים'], ['journal', 'יומן']].filter(([k]) => featOn(k));
+function navTarget(k) {
+  if (k === 'tasks') { const s = state.taskSeg || 'upcoming'; if (s === 'upcoming') return 'upcoming'; state.allMode = s === 'projects' ? 'projects' : 'list'; return 'tasks'; }
+  if (k === 'progress') { const L = progTabs().map(x => x[0]); return L.includes(state.progSeg) ? state.progSeg : L[0] || 'momentum'; }
+  return k;
+}
+function uxChrome() {
+  const view = $('#view'), t = state.tab, seg = (items, on) => '<div class="seg topseg" role="tablist">' + items.map(([k, l]) => '<button role="tab" aria-selected="' + (k === on) + '" class="' + (k === on ? 'on' : '') + '" data-act="topSeg" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
+  let top = '', back = null;
+  if (t === 'upcoming' || t === 'tasks' || (t === 'map' && !state.pmOpen && !state.pmReview && !state.pmIsle)) {
+    const on = t === 'upcoming' ? 'upcoming' : (t === 'map' || state.allMode === 'projects') ? 'projects' : 'all';
+    state.taskSeg = on;
+    top = seg([['upcoming', 'בקרוב'], ['all', 'הכל'], ['projects', 'פרויקטים']], on);
+  } else if (['habits', 'goals', 'journal'].includes(t)) { state.progSeg = t; top = seg(progTabs(), t); }
+  else if (['know', 'vision', 'eff', 'settings'].includes(t) || (t === 'lists' && !state.openList)) back = ['library', 'ספרייה'];
+  else if (t === 'week') back = ['vision', 'חזון'];
+  else if (t === 'rhythm' || t === 'cheer') back = ['settings', 'הגדרות'];
+  else if (t === 'dayrewards') back = ['goals', 'יעדים'];
+  else if (t === 'momentum') back = ['habits', 'הרגלים'];
+  else if (t === 'plan') back = ['projects', 'פרויקטים'];
+  view.classList.toggle('grouped', !!top);
+  if (back) top = '<button class="iconbtn backmore" data-act="goTab" data-t="' + back[0] + '">' + chev('r') + '<span style="margin-inline-start:6px">' + back[1] + '</span></button>';
+  if (top) view.insertAdjacentHTML('afterbegin', top);
+}
+function uxNav() {
+  const view = $('#view'), quiet = state.tab === 'assistant' || state.tab === 'assistmem' || (state.tab === 'map' && state.pmOpen) || state.pmReview;
+  if (quiet) view.querySelectorAll('.fab').forEach(x => x.remove());
+  else if (!view.querySelector('.fab')) view.insertAdjacentHTML('beforeend', '<button class="fab" data-act="fabMenu" data-a="addTask" aria-label="הוספה">+</button>');
+  energyDock();
+  const on = tabOf(state.tab);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === on));
+}
+
+/* Quick add: one field, saves at once; everything else is optional */
+function quickSheet(a) {
+  a = a || 'addTask';
+  const onToday = state.tab === 'today', date = onToday ? state.date : null, other = a !== 'addTask' ? FAB_L[a] : '';
+  state.qa = { today: onToday };
+  sheet(`<form id="qaForm" class="qa"><input id="qaText" placeholder="מה יושב לך על הראש?" aria-label="פעולה חדשה" autocomplete="off" enterkeyhint="done"><button class="btn">שמור</button></form>
+    ${onToday ? `<button type="button" class="qachip on" data-act="qaDay" aria-pressed="true">📅 ${date === TODAY() ? 'להיום' : shortDate(date)}</button>` : ''}
+    <div id="qaDone" class="sub" aria-live="polite"></div>
+    <div class="qalinks">${other ? `<button class="lnk" data-act="qaOther" data-a="${a}">＋ ${other}</button>` : ''}<button class="lnk" data-act="qaFull">פרטים נוספים</button><button class="lnk" data-act="qaBulk">הזנה מרוכזת</button><button class="lnk" data-act="qaInsight">💡 תובנה</button>${featOn('assistant') ? '<button class="lnk" data-act="asstFromCapture">🧠 לעשות סדר עם העוזר</button><button class="lnk" data-act="qaAsstHome">שיחות וזיכרון</button>' : ''}</div>`);
+  $('#qaForm').onsubmit = e => {
+    e.preventDefault(); const txt = $('#qaText').value.trim(); if (!txt) return;
+    const day = state.qa.today ? date : null;
+    D().tasks.push({ id: uid(), title: txt, date: day, done: false, priority: 0, energy: 0, mins: 0, brainless: false, print: false, visionId: '', projectId: '', notes: '', subs: [], inbox: !day, quad: '' });
+    Store.save(); render(); $('#qaText').value = ''; $('#qaDone').textContent = 'נשמר ✓ ' + txt; $('#qaText').focus();
+  };
+  $('#qaText').focus();
+}
+
+/* Today */
+const dayTitle = d => { const x = parse(d); return DAYN[x.getDay()] + ', ' + x.getDate() + ' ב' + MONTHS[x.getMonth()]; };
+function todayHead(d) {
+  const T = TODAY(), plan = !(state.mode === 'do' && d === T);
+  const b = (act, label, html, extra = '') => '<button class="tdy-acct" data-act="' + act + '" aria-label="' + label + '" title="' + label + '" ' + extra + '>' + html + '</button>';
+  const cloud = b('account', 'סנכרון וחשבון', Cloud.status === 'ok' ? '☁️' : Cloud.status === 'syncing' ? '🔄' : Cloud.status === 'error' ? '⚠️' : '👤');
+  return '<header class="tdy-head"><h1>' + dayTitle(d) + '</h1><div class="tdy-nav">'
+    + (plan ? (d === T && !hxOn() ? b('energySheet', 'האנרגיה שלי עכשיו', '⚡') : '') + b('shift', 'היום הקודם', chev('r'), 'data-n="-1"') + (d === T ? '' : '<button class="tdy-acct wide" data-act="goToday">היום</button>') + b('shift', 'היום הבא', chev('l'), 'data-n="1"') : '')
+    + cloud + '</div></header>';
+}
+function focusPair(d) {
+  const f = focusOn(d), card = (ic, label, v) => '<button class="fpc" data-act="focusEdit"><span class="fpl">' + ic + ' ' + label + '</span><span class="fpv ' + (v ? '' : 'none') + '">' + (v ? esc(v) : 'בחירה') + '</span></button>';
+  return '<div class="fpair">' + card('🎯', 'הפעולה החשובה', f.mit) + card('✨', 'הפאן של היום', f.fun) + '</div>';
+}
+function dayLine(d) { // the rhythm of the day and the fixed-time actions, as one quiet timeline
+  if (d !== TODAY()) return '';
+  const log = D().rhythmLog[d] || {}, now = nowHM();
+  const items = (featOn('rhythm') ? rhythmSorted().filter(r => !log[r.id]).map(r => ({ time: r.time, html: '<button class="dlchk" data-act="rhythmDone" data-id="' + r.id + '" aria-label="סימון"></button><span class="grow">' + (r.kind === 'meal' ? '🍽' : '😌') + ' ' + esc(r.label) + '</span><button class="lnk" data-act="rhythmStart" data-id="' + r.id + '">הפסקה</button>' })) : [])
+    .concat(tasksOn(d).filter(t => t.start && !t.done).map(t => ({ time: t.start, html: '<span class="dlanch">' + IC.anchor + '</span><span class="grow" data-act="taskMenu" data-id="' + t.id + '">' + esc(t.title) + '</span>' })))
+    .sort((a, b) => a.time < b.time ? -1 : 1);
+  return items.length ? '<div class="dayline">' + items.map(i => '<div class="dli ' + (i.time <= now ? 'due' : '') + '"><time>' + i.time + '</time>' + i.html + '</div>').join('') + '</div>' : '';
+}
+function habitStrip(d) {
+  const hs = habitsOn(d).filter(h => !habitDone(h, d));
+  return featOn('habits') && hs.length ? '<div class="tdy-cap">הרגלים</div><div class="habs">' + hs.map(h => '<button class="hab" data-act="toggleHabit" data-id="' + h.id + '" data-date="' + d + '"><i></i>' + esc(h.task || h.title) + '</button>').join('') + '</div>' : '';
+}
+function todayView() {
+  if (state.mode === 'do' && state.date === TODAY()) return doView();
+  const d = state.date, ts = tasksOn(d), isToday = d === TODAY(), openN = ts.filter(t => !t.done).length;
+  const L0 = isToday ? (D().dayLog[dayKey()] || {}) : {};
+  const visTop = isToday && !D().visual[d] && new Date().getHours() < 11, rs = isToday ? rewardState(d) : {}, rewardTop = isToday && rs.rule && rs.achieved && !rs.claimed;
+  const html = `<div class="tdy tdyp">${todayHead(d)}
+    ${isToday ? modeSwitch() + syncHint() : ''}
+    ${isToday && featOn('hours') ? `<div class="tdy-hours"><button class="iconbtn" data-act="dayEdit">✏️ שעות</button>${!L0.start && !L0.end ? '<button class="iconbtn endday" data-act="dayStart">◀ התחלתי יום</button>' : ''}${L0.start && !L0.end ? '<button class="iconbtn endday" data-act="dayEnd">🌙 לילה טוב</button>' : ''}</div>` : ''}
+    ${isToday ? breathCard(d) : ''}
+    ${isToday && featOn('cheer') && new Date().getHours() < 12 ? `<div class="remind" data-act="nextReminder">💬 ${esc(reminder())}</div>` : ''}
+    ${visTop ? visualCard(d) : ''}${rewardTop ? rewardCard(d) : ''}
+    ${focusPair(d)}
+    ${dayLine(d)}
+    <div class="tdy-cap tdy-next">פעולות (${openN})</div>
+    ${isToday && featOn('carry') && yesterdayLeft().length ? '<button class="lnk" data-act="carryOver">⏩ העבר מאתמול (' + yesterdayLeft().length + ')</button>' : ''}${isToday && featOn('org') && !orgDone(d) ? orgCard() : ''}
+    ${tasksBlock(d, ts)}
+    ${habitStrip(d)}
+    ${doneSection(d, ts, habitsOn(d))}
+    ${isToday ? '' : `<details class="todaymore" id="todayMore" ${state.moreOpen ? 'open' : ''}><summary>עוד ליום הזה</summary>${dayCard(d)}${visualCard(d)}${rewardCard(d)}${featOn('dayNote') ? `<textarea id="note" placeholder="פתק ליום הזה">${esc(D().notes[d] || '')}</textarea>` : ''}</details>`}
+    ${isToday && featOn('dayNote') ? `<textarea id="note" placeholder="פתק יומי">${esc(D().notes[d] || '')}</textarea>` : ''}
+  </div>`;
+  return hxWrap(html, d);
+}
+
+/* One journal: wins and thoughts, day by day (same data as before, nothing is moved) */
+function journalView() {
+  const T = TODAY(), d = state.jDate > T ? T : state.jDate, J = jEntry(d), note = D().notes[d] || '';
+  const diaryOf = x => D().diary.filter(e => e.date === x).map(e => e.text).join('\n\n');
+  const days = [...new Set([...journalDays(), ...D().diary.map(e => e.date)])].sort().reverse().filter(x => x !== d).slice(0, 30);
+  const written = diaryOf(d);
+  return `<div class="top"><h1 class="jdate">${d === T ? 'היום' : dayTitle(d)}</h1><div class="sw"><button class="iconbtn" data-act="jShift" data-n="-1" aria-label="היום הקודם">${chev('r')}</button>${d === T ? '' : '<button class="iconbtn" data-act="jToday">היום</button>'}<button class="iconbtn" data-act="jShift" data-n="1" aria-label="היום הבא" ${d >= T ? 'disabled' : ''}>${chev('l')}</button></div></div>
+    <div class="card jday">
+      <h2>הצלחות</h2>
+      ${J.wins.map(w => `<div class="row jwin"><span>🏆</span><div class="t grow">${esc(w.text)}</div><button class="xbtn" data-act="jWinDel" data-id="${w.id}" aria-label="מחק">✕</button></div>`).join('')}
+      <form id="winForm" class="row"><input id="winText" placeholder="גם דבר קטן נחשב" aria-label="הצלחה חדשה" autocomplete="off"><button class="btn">הוסף</button></form>
+      <h2>מחשבות</h2>
+      <textarea id="jnote" rows="4" placeholder="מה עבר עליך היום?" aria-label="מחשבות וסיכום">${esc(note)}</textarea>
+      ${written ? `<div class="jwritten" data-act="diaryEdit" data-d="${d}">${esc(written)}</div>` : ''}
+      ${J.photo ? `<img class="jphoto" src="${J.photo}" alt="תמונה של היום">` : ''}
+      <div class="jtools"><button class="lnk" data-act="jPhotoPick">📷 ${J.photo ? 'החלפה' : 'תמונה'}</button>${J.photo ? '<button class="lnk" data-act="jPhotoDel">הסרת תמונה</button>' : ''}<button class="lnk" data-act="diaryNew">✍️ כתיבה חופשית</button></div>
+      <input type="file" id="jphoto" accept="image/*" hidden>
+    </div>
+    ${days.map(x => { const e = jEntry(x), text = [D().notes[x] || '', diaryOf(x)].join(' ').trim(); return `<div class="card row jpast" data-act="jOpen" data-d="${x}">${e.photo ? `<img class="jthumb" src="${e.photo}" alt="">` : ''}<div class="grow"><div class="t"><b>${dayTitle(x)}</b></div><div class="meta">${e.wins.length ? `<span>🏆 ${e.wins.length}</span>` : ''}<span>${esc(text.slice(0, 60))}${text.length > 60 ? '…' : ''}</span></div></div></div>`; }).join('')}`;
+}
+
+/* Library and settings */
+const libItem = (act, t, icon, title, sub = '') => `<div class="tdy-item" data-act="${act}" data-t="${t}"><span class="ico">${lineIcon(icon)}</span><div class="grow"><div class="t">${title}</div>${sub ? `<div class="meta">${sub}</div>` : ''}</div>${chev('l')}</div>`;
+function libraryView() {
+  return `<div class="tdy tdyp"><header class="tdy-head"><h1>ספרייה</h1></header>
+    ${featOn('lists') ? libItem('goTab', 'lists', '📝', 'רשימות', D().lists.length + ' רשימות') : ''}
+    ${libItem('goTab', 'know', '📚', 'המוח השני', D().knowledge.length ? D().knowledge.length + ' פריטים' : '')}
+    ${featOn('vision') ? libItem('goTab', 'vision', '🌟', 'חזון', D().visions.length + ' פריטים') : ''}
+    ${libItem('goTab', 'eff', '🎯', 'יעילות')}
+    ${libItem('goTab', 'settings', '⚙️', 'הגדרות')}
+  </div>`;
+}
+function settingsView() {
+  return `<div class="tdy tdyp"><header class="tdy-head"><h1>הגדרות</h1></header>
+    ${libItem('account', '', '☁️', 'כניסה וסנכרון', Cloud.user ? esc(Cloud.user.email) : 'לא מחובר')}
+    ${libItem('featSheet', '', '🎛', 'ניהול תכונות')}
+    ${libItem('goTab', 'rhythm', '😌', 'מקצב היום', D().rhythm.length + ' הפסקות')}
+    ${libItem('goTab', 'mantra', '🌟', 'מנטרת בוקר', breathDone(TODAY()) ? 'שרת היום ✓' : '')}
+    ${libItem('goTab', 'cheer', '💪', 'עידוד')}
+    <div class="card" style="margin-top:14px"><div class="t"><b>רמת הודעות</b></div><select id="notifySel" style="margin-top:6px">${NOTIFY.map(([v, l]) => '<option value="' + v + '" ' + (notifyLevel() === v ? 'selected' : '') + '>' + l + '</option>').join('')}</select><div class="sub" id="notifyDesc" style="margin-top:6px">${(NOTIFY.find(x => x[0] === notifyLevel()) || NOTIFY[1])[2]}</div></div>
+    ${breathSettingsCard()}${pushCard()}${dzCard()}
+    <div class="card row"><div class="grow"><div class="t">גרסה ${APP_VERSION}</div></div><button class="iconbtn" data-act="refreshApp">🔄 רענון</button></div>
+    <div class="card row"><div class="grow"><div class="t">גיבוי לקובץ</div></div><button class="iconbtn" data-act="exportData">⬇️ הורדה</button></div>
+  </div>`;
+}
+/* vision keeps the weekly vision one tap away; goals keep the daily rewards; habits show the week */
+const baseVision = views.vision, baseGoals = views.goals, baseHabits = views.habits;
+views.vision = () => baseVision() + libItem('goTab', 'week', '🗓', 'חזון שבועי');
+views.goals = () => baseGoals() + libItem('goTab', 'dayrewards', '🎁', 'תגמולים יומיים', D().dayRewards.length + ' ברשימה');
+views.habits = () => baseHabits() + libItem('goTab', 'momentum', '⚡', 'מומנטום', momSub());
+
 /* ---------- Events ---------- */
 const A = {
   toggleTask: e => {
@@ -3711,7 +3784,7 @@ const A = {
     toast('<span>↩ הוחזרה לכל הפעולות</span><button class="btn ghost" data-act="undoPool" data-id="' + t.id + '" data-d="' + (prev || '') + '">בטל</button><button data-act="toastClose" aria-label="סגור">✕</button>', 6000);
   },
   undoPool: e => { const t = findTask(e.id); if (t) { t.date = e.d || null; t.parked = false; Store.save(); } $('#toast').hidden = true; render(); },
-  nowMenu: e => { const t = findTask(e.id); if (!t) return; const it = (w, ic, l, cls) => `<button class="nmitem ${cls || ''}" data-act="nmDo" data-w="${w}" data-id="${t.id}"><span class="nmic">${ic}</span>${l}</button>`; sheet(`<h1>${esc(t.title)}</h1><div class="nmlist">${it('askMove', '←', 'להעביר לתאריך אחר')}${it('chooseOther', '🔁', 'לבחור פעולה אחרת')}${it('runBreak', '☕', 'אני צריך הפסקה')}${it('askCancel', '🗑', 'לבטל את הפעולה', 'danger')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); },
+  nowMenu: e => { const t = findTask(e.id); if (!t) return; const it = (w, ic, l, cls) => `<button class="nmitem ${cls || ''}" data-act="nmDo" data-w="${w}" data-id="${t.id}"><span class="nmic">${ic}</span>${l}</button>`; sheet(`<h1>${esc(t.title)}</h1><div class="nmlist">${it('askDone', '✓', 'סיימתי')}${it('askMove', '←', 'להעביר לתאריך אחר')}${it('chooseOther', '🔁', 'לבחור פעולה אחרת')}${it('runBreak', '☕', 'אני צריך הפסקה')}${it('askCancel', '🗑', 'לבטל את הפעולה', 'danger')}</div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>`); },
   nmDo: e => { closeSheet(); if (A[e.w]) A[e.w](e); },
   askDone: e => { const t = findTask(e.id); if (!t) return; sheet(`<h1>כבר בוצע?</h1><div class="sub">${esc(t.title)}</div><div class="actions"><button class="btn ghost" data-act="close">לא</button><button class="btn" data-act="doneYes" data-id="${t.id}">כן, בוצע ✓</button></div>`); },
   doneYes: e => { closeSheet(); const t = findTask(e.id); if (t && !t.done) A.toggleTask(e); },
@@ -3923,11 +3996,33 @@ function forItem(id, fn) {
   for (const l of D().lists) { const i = l.items.find(x => x.id === id); if (i) { fn(l, i); if (!state.pmOpen) state.openList = l.id; Store.save(); render(); return; } }
 }
 
+Object.assign(A, {
+  rowTog: (e, el) => { const s = expSet(), on = !s.has(e.id); on ? s.add(e.id) : s.delete(e.id); el.closest('.tr').classList.toggle('open', on); el.setAttribute('aria-expanded', on); },
+  topSeg: e => { state.pmOpen = null; state.pmIsle = null; state.pmReview = null; state.openProject = null;
+    if (e.k === 'upcoming') state.tab = 'upcoming'; else if (e.k === 'all' || e.k === 'projects') { state.tab = 'tasks'; state.allMode = e.k === 'all' ? 'list' : 'projects'; } else state.tab = e.k;
+    render(); window.scrollTo(0, 0); },
+  fabMenu: e => quickSheet(e.a),
+  qaDay: (e, el) => { state.qa.today = !state.qa.today; el.classList.toggle('on', state.qa.today); el.setAttribute('aria-pressed', state.qa.today); },
+  qaOther: e => { closeSheet(); if (A[e.a]) A[e.a]({}); },
+  qaFull: () => { const title = $('#qaText').value.trim(), day = state.qa.today ? state.date : ''; closeSheet(); taskForm(undefined, day, '', title ? { title } : {}); },
+  qaBulk: () => { closeSheet(); A.addBulk({}); },
+  qaInsight: () => { closeSheet(); insightCapture(); },
+  qaAsstHome: () => { closeSheet(); A.goTab({ t: 'assistant' }); },
+  pmMore: e => { const p = D().projects.find(x => x.id === e.id); if (p) pmMenu(p); },
+  pmm: e => { closeSheet(); const fn = A[e.w]; if (!fn) return; if (e.w === 'pmSec' && state.pmSec === e.s && state.pmSecP === e.id) return render(); fn(e); },
+  energySheet: () => { const cur = focusOn(TODAY()).energy; sheet('<h1>איך האנרגיה עכשיו?</h1><div class="nmlist">' + ENERGY_MODES.map(([v, l]) => '<button class="nmitem ' + (cur === v ? 'on' : '') + '" data-act="energySet" data-v="' + v + '">' + l + '</button>').join('') + '</div><div class="actions">' + (cur ? '<button class="btn ghost" data-act="energySet" data-v="">ניקוי</button>' : '') + '<button class="btn ghost" data-act="close">סגור</button></div>'); },
+  energySet: e => { closeSheet(); A.setEnergyTo(e.v); },
+  upViewSheet: () => { const modes = [['day', 'יום'], ['three', '3 ימים'], ['week', 'שבוע'], ...(featOn('viewMonth') ? [['month', 'חודש']] : []), ...(featOn('viewAll') ? [['days', 'כל הימים']] : [])];
+    sheet('<h1>תצוגה</h1><div class="nmlist">' + modes.map(([k, l]) => '<button class="nmitem ' + (state.upMode === k ? 'on' : '') + '" data-act="upPickMode" data-m="' + k + '">' + l + (state.upMode === k ? ' ✓' : '') + '</button>').join('') + '<button class="nmitem" data-act="upPickToday">חזרה להיום</button></div><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>'); },
+  upPickMode: e => { closeSheet(); A.upMode(e); },
+  upPickToday: () => { closeSheet(); A.upToday({}); }
+});
+document.addEventListener('keydown', ev => { const el = ev.target; if ((ev.key === 'Enter' || ev.key === ' ') && el.dataset && el.dataset.act === 'rowTog') { ev.preventDefault(); el.click(); } });
 document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]');
   if (el) { const fn = A[el.dataset.act]; if (fn) { ev.preventDefault(); fn({ ...el.dataset }, el); } return; }
   const nav = ev.target.closest('#nav button');
-  if (nav) { state.pmIsle = null; state.tab = nav.dataset.tab; if (state.tab === 'upcoming') { state.upWeek = TODAY(); state.upDay = TODAY(); } state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); }
+  if (nav) { state.pmIsle = null; state.tab = navTarget(nav.dataset.tab); if (state.tab === 'upcoming') { state.upWeek = TODAY(); state.upDay = TODAY(); } state.openList = null; state.openProject = null; state.openJob = null; state.pmOpen = null; state.pmReview = null; render(); window.scrollTo(0, 0); }
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'notifySel') { try { localStorage.setItem('doit-notify', ev.target.value); } catch (e) {} const d = $('#notifyDesc'); if (d) d.textContent = (NOTIFY.find(x => x[0] === ev.target.value) || NOTIFY[1])[2]; return; }
