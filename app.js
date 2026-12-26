@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-24.1-mantramenu'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-26.2-push'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -1057,7 +1057,7 @@ function breathCard(d) {
   return '<div class="card row"><span style="font-size:22px">🎵</span><div class="grow"><div class="t">' + MANTRA_TASK + '</div><div class="meta"><span>משימת בוקר</span></div>' + mantraBtns() + mantraLyrics(false) + '</div><button class="iconbtn" data-act="breathDone">✓ שרתי</button></div>';
 }
 /* ---------- Morning push: one notification a day with today's anchors (fixed-time tasks). Sent by a GitHub Actions job (scripts/morning-push.js), free, no Firebase paid plan. ---------- */
-const VAPID_KEY = ''; // Web Push key pair public key (Firebase console > Project settings > Cloud Messaging > Web Push certificates); empty until it is created
+const VAPID_KEY = 'BA5rgEir1UCivxNM0sV2jEcrBorSnamKJwIKfYMFWYt-eiXWcOAwg0NxAHOd7mYlUlkhMo1LbGaO7VQPOMVfNaU'; // Web Push key pair public key (Firebase console > Project settings > Cloud Messaging > Web Push certificates); empty until it is created
 const PUSH_KEY = 'doit-push';
 const pushLocal = () => { try { return JSON.parse(localStorage.getItem(PUSH_KEY) || '{}'); } catch (e) { return {}; } };
 const pushSupported = () => !DEMO && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -1935,6 +1935,7 @@ function pmDetail(p) {
     <div class="pmmeta"><label>סטטוס<select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></label><label>עדיפות<select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
     ${pmTabs(p)}
+    ${pmNotesPeek(p)}
     ${pmTabOf(p) === 'notes' ? pmNotes(p) : pmTabOf(p) === 'lists' ? pmListsTab(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
       : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>${(p.tl && p.tl.length) ? projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : '<div class="sub">חלק את הפרויקט לשלבים לפי חודשים, וקשר לכל שלב פעולות.</div><div class="opt" style="margin:8px 0"><button data-act="tlAdd" data-p="' + p.id + '">＋ שלב ראשון בציר</button></div>'}
@@ -1951,6 +1952,11 @@ const pmLists = p => D().lists.filter(l => l.projectId === p.id);
 const pmTabs = p => '<div class="opt pmtabs" style="margin:14px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'lists' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="lists">📋 רשימות' + (pmLists(p).length ? ' (' + pmLists(p).length + ')' : '') + '</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
 const pmNotes = p => '<div class="opt" style="margin:8px 0"><button data-act="pmNoteEdit" data-p="' + p.id + '">＋ הערה חדשה</button></div>'
   + ((p.notes2 || []).map(n => '<div class="card" data-act="pmNoteEdit" data-p="' + p.id + '" data-id="' + n.id + '"><div class="t"><b>' + esc(n.title || 'בלי כותרת') + '</b></div><div class="sub" style="white-space:pre-wrap;max-height:4.8em;overflow:hidden">' + esc(n.text || '') + '</div><div class="meta"><span>' + shortDate(n.date) + '</span></div></div>').join('') || '<div class="empty">עוד אין הערות. כאן שומרים מידע שקשור לפרויקט.</div>');
+const pmNotesPeek = p => { // one line per note, shown under the tabs while another tab is open
+  const ns = p.notes2 || []; if (!ns.length || pmTabOf(p) === 'notes') return '';
+  return '<div class="card" style="margin:6px 0 8px">' + ns.slice(0, 3).map(n => { const t = (n.text || '').replace(/\s+/g, ' ').trim(); return '<div data-act="pmNoteEdit" data-p="' + p.id + '" data-id="' + n.id + '" style="padding:4px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📝 ' + (n.title ? '<b>' + esc(n.title) + '</b>' + (t ? ' <span class="sub">· ' + esc(t.slice(0, 120)) + '</span>' : '') : esc(t.slice(0, 120))) + '</div>'; }).join('')
+    + (ns.length > 3 ? '<button class="lnk" data-act="pmTab" data-id="' + p.id + '" data-t="notes">' + (ns.length === 4 ? 'עוד הערה אחת' : 'עוד ' + (ns.length - 3) + ' הערות') + '</button>' : '') + '</div>';
+};
 const pmListsTab = p => '<div class="opt" style="margin:8px 0"><button data-act="pmListNew" data-p="' + p.id + '">＋ רשימה חדשה</button></div>'
   + (pmLists(p).map(l => '<div class="card"><div class="row"><div class="t grow"><b>' + esc(l.title) + '</b> <span class="sub">' + l.items.filter(i => i.done).length + '/' + l.items.length + '</span></div><button class="iconbtn" data-act="pmListDel" data-id="' + l.id + '" aria-label="מחק רשימה">🗑</button></div>'
     + l.items.map(i => '<div class="row ' + (i.done ? 'done' : '') + '" style="margin-top:6px"><button class="check ' + (i.done ? 'on' : '') + '" data-act="toggleItem" data-id="' + i.id + '">' + (i.done ? '✓' : '') + '</button><div class="t grow">' + esc(i.text) + '</div><button class="iconbtn" data-act="delItem" data-id="' + i.id + '" aria-label="מחק פריט">✕</button></div>').join('')
