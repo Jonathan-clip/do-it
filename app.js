@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-26.2-push'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-26.3-assigndone'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -2256,8 +2256,8 @@ function quadSheet() {
 const noProjectBanner = () => { const n = noProject().length; return n ? '<div class="card pmassign"><div class="grow"><b>' + (n === 1 ? 'פעולה אחת בלי פרויקט' : n + ' פעולות בלי פרויקט') + '</b><div class="sub">שייך אותן כדי שיתקדמו בפרויקטים הנכונים. אני מציע, ואתה מאשר</div></div><button class="btn" data-act="projAssignAll">שיוך מהיר</button></div>' : ''; };
 function noProjectSheet() {
   const L = noProject();
-  sheet('<h1>שיוך פעולות לפרויקטים</h1><div class="sub" style="margin-bottom:8px">ההצעות לפי המילים בשם הפעולה. שום דבר לא ישתנה עד שתלחץ "החל"</div>'
-    + L.map(t => { const sg = suggestProject(t); return '<div class="card"><b>' + esc(t.title) + '</b><select data-nps="' + t.id + '" style="margin-top:8px"><option value="">— בלי פרויקט —</option>' + openProjects().map(p => '<option value="' + p.id + '" ' + (p.id === sg ? 'selected' : '') + '>📁 ' + esc(p.title) + '</option>').join('') + '</select></div>'; }).join('')
+  sheet('<h1>שיוך פעולות לפרויקטים</h1><div class="sub" style="margin-bottom:8px">ההצעות לפי המילים בשם הפעולה. שיוך נשמר רק אחרי "החל", וסימון בוצע נשמר מיד</div>'
+    + L.map(t => { const sg = suggestProject(t); return '<div class="card"><div class="row"><button class="check" data-act="npDone" data-id="' + t.id + '" aria-label="סימון כבוצע" title="בוצע"></button><b class="grow">' + esc(t.title) + '</b></div><select data-nps="' + t.id + '" style="margin-top:8px"><option value="">— בלי פרויקט —</option>' + openProjects().map(p => '<option value="' + p.id + '" ' + (p.id === sg ? 'selected' : '') + '>📁 ' + esc(p.title) + '</option>').join('') + '</select></div>'; }).join('')
     + '<div class="actions"><button class="btn ghost" data-act="close">ביטול</button><button class="btn" data-act="projAssignAllApply">החל</button></div>');
 }
 const undatedBanner = () => { const n = undated().length; return n ? '<div class="card pmassign"><div class="grow"><b>' + (n === 1 ? 'פעולה אחת בלי תאריך' : n + ' פעולות בלי תאריך') + '</b><div class="sub">תן להן יום כדי שיופיעו ב"היום". אני מציע, ואתה מאשר</div></div><button class="btn" data-act="undatedAssign">תזמון מהיר</button></div>' : ''; };
@@ -3527,6 +3527,7 @@ const A = {
   pmAssign: () => pmAssignSheet(),
   undatedAssign: () => undatedSheet(),
   projAssignAll: () => noProjectSheet(),
+  npDone: e => { A.toggleTask(e); const t = findTask(e.id), b = document.querySelector('#sheet [data-act="npDone"][data-id="' + e.id + '"]'); if (t && b) { b.classList.toggle('on', !!t.done); b.textContent = t.done ? '✓' : ''; b.closest('.card').classList.toggle('done', !!t.done); } }, // done right from the quick-assign list; tap again to undo
   projAssignAllApply: () => { let n = 0; document.querySelectorAll('#sheet [data-nps]').forEach(sel => { const t = findTask(sel.dataset.nps); if (t && sel.value) { t.projectId = sel.value; n++; } }); Store.save(); closeSheet(); render(); toast('<span>' + (n ? '📁 שויכו ' + n + ' פעולות' : 'לא שויכו פעולות') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 4000); },
   undatedApply: () => { let n = 0; document.querySelectorAll('#sheet [data-uds]').forEach(sel => { const t = findTask(sel.dataset.uds); if (t && sel.value) { t.date = sel.value; n++; } }); Store.save(); closeSheet(); render(); toast('<span>' + (n ? '📅 תוזמנו ' + n + ' פעולות' : 'לא תוזמנה פעולות') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 4000); },
   pmAssignApply: () => { let n = 0; document.querySelectorAll('#sheet [data-pmas]').forEach(sel => { const p = D().projects.find(x => x.id === sel.dataset.pmas); if (p && sel.value) { p.area = sel.value; n++; } }); Store.save(); closeSheet(); render(); toast('<span>' + (n ? '✅ שויכו ' + n + ' פרויקטים לתחומי חיים' : 'לא שויך אף פרויקט') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
