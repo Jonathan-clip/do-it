@@ -828,3 +828,14 @@ html #view .pmfocusbig.empty{flex-direction:row!important}
 .pltl.proj{overflow-x:auto;padding-bottom:6px}.pltl.proj .plm{flex:0 0 140px}
 .plm .lnk{display:block;width:100%;text-align:center;margin-top:4px}.plun{margin-bottom:8px}
 .tlpick{max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.tlpk{display:flex;gap:8px;align-items:center;margin:6px 0}
+
+/* project header, compact (iOS-like): one summary line, a row of chips, small links */
+.pmsum{margin:0 0 8px}
+.pmsum .pmoutcome{font-size:15px;margin:0 0 2px}
+.pmchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+html #view .pmchips .pmchip{width:auto;min-height:36px;height:36px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+html #view .pmchips .pmchip.on{border-color:var(--brand)}
+html #view .pmchips .pmchip.dlhot{border-color:#e8a33d;background:color-mix(in srgb,#e8a33d 14%,var(--card))}
+.pmpanel{padding:10px 14px 12px;margin-bottom:8px}
+.pmlinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:2px 0}
+.pmlinks .lnk{min-height:36px}

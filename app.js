@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Storage (local now; cloud adapter plugs in here later) ---------- */
-const APP_VERSION = '2026-12-26.3-assigndone'; // shown in the "עוד" menu, to check which version a device is running
+const APP_VERSION = '2026-12-26.5-projhead'; // shown in the "עוד" menu, to check which version a device is running
 const DEMO = /(^|[?&#])demo(\b|=)/.test(location.search + location.hash); // ?demo => fictional data, separate storage, no cloud
 const KEY = DEMO ? 'doit-demo-v1' : 'doit-data-v1';
 const empty = () => ({ visions: [], tasks: [], habits: [], lists: [], goals: [], projects: [], jobs: [], rhythm: [], dayRewards: [], breakIdeas: [], cheers: [], topics: [], sessions: [], knowledge: [], kcols: [], diary: [], assist: {}, plan: {}, rhythmLog: {}, dayLog: {}, review: {}, visual: {}, weeks: {}, notes: {}, journal: {}, focus: {}, org: {} });
@@ -705,8 +705,8 @@ function projectsBoard() { // "כל הפעולות" grouped by project: compact 
   const open = D().tasks.filter(t => !t.done), cap = 8, po = state.projOpen = state.projOpen || {};
   const isOpen = id => po[id] === undefined ? id === 'none' : po[id];
   const sec = p => { const ts = open.filter(t => t.projectId === p.id), s = projState(p), o = isOpen(p.id), sub = !!p.parentId && D().projects.some(x => x.id === p.parentId);
-    return '<section class="prow' + (sub ? ' psub' : '') + '" data-drop="p:' + p.id + '" data-pid="' + p.id + '"><div class="prh"><b class="grow" data-act="projToggle" data-id="' + p.id + '"><bdi>' + (sub ? '↳ ' : '') + esc(p.title) + '</bdi></b><span class="sub">' + s.done + '/' + s.total + '</span><button class="lnk" data-act="renameProject" data-id="' + p.id + '">עריכה</button></div><div class="bar thin"><div style="width:' + s.pct + '%"></div></div>'
-      + (o ? '<div class="pbody">' + ts.slice(0, cap).map(projCard).join('') + (ts.length > cap ? '<div class="sub">ועוד ' + (ts.length - cap) + ' פעולות</div>' : '') + (ts.length ? '' : '<div class="sub mxempty">גרור לכאן פעולה</div>') + '<button class="lnk" data-act="openProject" data-id="' + p.id + '">פתח את הפרויקט</button></div>' : '') + '</section>'; };
+    return '<section class="prow' + (sub ? ' psub' : '') + '" data-drop="p:' + p.id + '" data-pid="' + p.id + '"><div class="prh"><b class="grow" data-act="projToggle" data-id="' + p.id + '"><bdi>' + (sub ? '↳ ' : '') + esc(p.title) + '</bdi></b><span class="sub">' + s.done + '/' + s.total + '</span><button class="lnk" data-act="pmEdit" data-id="' + p.id + '" aria-label="עריכת הפרויקט" title="עריכת הפרויקט">✏️</button></div><div class="bar thin"><div style="width:' + s.pct + '%"></div></div>'
+      + (o ? '<div class="pbody">' + ts.slice(0, cap).map(projCard).join('') + (ts.length > cap ? '<div class="sub">ועוד ' + (ts.length - cap) + ' פעולות</div>' : '') + (ts.length ? '' : '<div class="sub mxempty">גרור לכאן פעולה</div>') + '</div>' : '') + '</section>'; };
   const free = open.filter(t => !t.projectId || !D().projects.some(p => p.id === t.projectId)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   return '<div class="top"><h1>כל הפעולות</h1><div class="sw"><button class="iconbtn" data-act="addProject">＋ פרויקט</button></div></div>' + allSeg()
     + '<div class="sub" style="margin:6px 0">לחיצה על שם פרויקט פותחת את הפעולות שלו. גרור פעולה (בטלפון: לחיצה ארוכה ואז גרירה) אל שורת פרויקט כדי לשייך אותה. כדי להפוך פרויקט לתת-פרויקט, גרור את שורת הפרויקט (אחיזה בכותרת) אל פרויקט האב.</div>'
@@ -1752,7 +1752,7 @@ const pmChips = p => (p.values || []).map(v => `<span class="pmval">${esc(v)}</s
 /* ---------- "What guides me" in a project: why, values, feeling and short insights ---------- */
 const insOf = p => [...(p.insights || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(b.at).localeCompare(String(a.at)));
 const projOf = id => D().projects.find(x => x.id === id);
-const accBox = (p, k, icon, title, sum, body, cls) => { const o = state.pmSec === k && state.pmSecP === p.id; return `<div class="card acc ${cls || ''} ${o ? 'open' : ''}" style="--pc:${pmColor(p)}"><button type="button" class="acchead" data-act="pmSec" data-s="${k}" data-id="${p.id}" aria-expanded="${o}"><span class="accic">${icon}</span><b>${title}</b><span class="accsum">${sum}</span><span class="dlchev">${o ? '▾' : '▸'}</span></button>${o ? `<div class="accbody">${body}</div>` : ''}</div>`; };
+const accBox = (p, k, icon, label, body, cls) => { const o = state.pmSec === k && state.pmSecP === p.id; return { chip: `<button type="button" class="pmchip ${cls || ''} ${o ? 'on' : ''}" data-act="pmSec" data-s="${k}" data-id="${p.id}" aria-expanded="${o}">${icon} ${label}</button>`, panel: o ? `<div class="card pmpanel" style="--pc:${pmColor(p)}">${body}</div>` : '' }; };
 function guideBox(p) {
   const all = insOf(p), n = Math.max(3, all.filter(x => x.pin).length), open = state.insAll === p.id;
   const body = `<div>
@@ -1762,8 +1762,7 @@ function guideBox(p) {
     ${(open ? all : all.slice(0, n)).map(x => `<div class="gins"><button type="button" class="gpin ${x.pin ? 'on' : ''}" data-act="insPin" data-id="${p.id}" data-iid="${x.id}" aria-label="${x.pin ? 'בטל נעיצה' : 'נעץ'}">${x.pin ? '★' : '☆'}</button><div class="gtxt" data-act="insEdit" data-id="${p.id}" data-iid="${x.id}">${esc(x.text)}</div></div>`).join('')}
     ${all.length > n ? `<button type="button" class="lnk" data-act="insMore" data-id="${p.id}">${open ? 'הצג פחות' : 'הצג הכל (' + all.length + ')'}</button>` : ''}
     <form class="gadd" data-pid="${p.id}"><input name="t" maxlength="240" placeholder="תובנה שתוביל אותי..." aria-label="תובנה חדשה" autocomplete="off" enterkeyhint="done"><button aria-label="הוסף תובנה">＋</button></form></div>`;
-  const nv = (p.values || []).length, sum = p.why ? '“' + esc(p.why) + '”' : ([all.length ? all.length + ' תובנות' : '', nv ? nv + ' ערכים' : ''].filter(Boolean).join(' · ') || 'עוד ריק');
-  return accBox(p, 'guide', '🧭', 'מה מוביל אותי', sum, body, 'guide');
+  return accBox(p, 'guide', '🧭', all.length ? 'תובנות ' + all.length : 'מה מוביל אותי', body, 'guide');
 }
 document.addEventListener('submit', ev => {
   const f = ev.target.closest && ev.target.closest('.gadd'); if (!f) return;
@@ -1782,7 +1781,7 @@ function dilemmaBox(p) {
     ${L.length ? [...L.filter(d => !d.done), ...L.filter(d => d.done)].map(card).join('') : '<div class="sub" style="margin-bottom:6px">דילמה שלא נפתרה תוקעת את הפרויקט. כאן אפשר לשים אותה על השולחן.</div>'}
     <form class="dladd" data-pid="${p.id}"><input name="t" maxlength="240" placeholder="דילמה חדשה..." aria-label="דילמה חדשה" autocomplete="off" enterkeyhint="done"><button aria-label="הוסף דילמה">＋</button></form></div>`;
   const n = L.filter(d => !d.done).length;
-  return accBox(p, 'dl', '🧩', 'דילמות', n ? n + (n === 1 ? ' פתוחה' : ' פתוחות') : (L.length ? 'הכל הוכרע' : 'אין'), body, n ? 'dlhot' : '');
+  return accBox(p, 'dl', '🧩', n ? 'דילמות ' + n : L.length ? 'דילמות' : 'דילמה ＋', body, n ? 'dlhot' : '');
 }
 document.addEventListener('submit', ev => {
   const f = ev.target.closest && ev.target.closest('.dladd'); if (!f) return;
@@ -1797,9 +1796,9 @@ document.addEventListener('input', ev => { // saves while typing, without re-ren
   if (t.dataset.f === 'text') { const h = t.closest('.dl').querySelector('.dlhead b'); if (h) h.textContent = t.value.trim() || 'דילמה'; }
 });
 function subBox(p) { // sub-projects: one collapsed row, the rows can be dragged to reorder
-  const K = pmKids(p); if (!K.length) return '';
+  const K = pmKids(p); if (!K.length) return { chip: '', panel: '' };
   const body = '<div id="pmsubs">' + K.map(k => { const st = PM_STATUS.find(x => x[0] === pmStatus(k)); return `<div class="card row pmsubrow" style="--pc:${pmColor(k)}" data-id="${k.id}"><span class="pmgrip" data-act="pmNoop" title="גרור לשינוי סדר" aria-label="גרור לשינוי סדר">⋮⋮</span><span class="pmicon">${pmIcon(k)}</span><div class="grow" data-act="pmOpen" data-id="${k.id}"><b>${esc(k.title)}</b><div class="sub">${st[1]} ${st[2]} · ⏳ ${pmLeft(k)}</div></div>${pmRing(k, 44)}</div>`; }).join('') + '</div>';
-  return accBox(p, 'sub', '📂', 'תתי פרויקטים', K.length + (K.length === 1 ? ' תת פרויקט' : ' תתי פרויקטים'), body);
+  return accBox(p, 'sub', '📂', 'תתי פרויקטים ' + K.length, body);
 }
 function guideValsSheet(id) {
   const p = projOf(id); if (!p) return;
@@ -1929,16 +1928,18 @@ function pmDetail(p) {
       <div class="pmtools"><button class="pmmini ${t.milestone ? 'on' : ''}" data-act="pmMile" data-id="${t.id}" aria-label="אבן דרך" title="אבן דרך">⭐</button><button class="pmmini ${p.focusTaskId === t.id ? 'on' : ''}" data-act="pmFocusTask" data-id="${t.id}" aria-label="מיקוד השבוע" title="מיקוד השבוע">🎯</button><button class="pmmini" data-act="pmToday" data-id="${t.id}" aria-label="העבר להיום" title="העבר למשימות היום">📥</button></div></div>${subs}</div>`;
   };
   const field = (l, v) => v ? `<div class="pmfield"><span>${l}</span><div>${v}</div></div>` : '';
-  return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה למפה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="pmEdit" data-id="${p.id}" aria-label="עריכה">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק פרויקט" title="מחק פרויקט">🗑</button></div></div>
-    <div class="pmhero compact" style="--pc:${pmColor(p)}"><span class="pmicon">${pmIcon(p)}</span><div class="grow"><div class="pmoutcome">${p.outcome ? esc(p.outcome) : '<span class="sub">עוד לא הוגדרה תוצאה רצויה</span>'}</div><div class="sub">${pmParent(p) ? `<button type="button" class="lnk" data-act="pmOpen" data-id="${pmParent(p).id}">📂 ${esc(pmParent(p).title)}</button> · ` : ''}${a ? esc(a.icon + ' ' + a.name) : 'ללא תחום'} · ⏳ ${pmLeft(p)}</div></div>${pmRing(p, 60)}</div>
-    ${guideBox(p)}${dilemmaBox(p)}${subBox(p)}
-    <div class="pmmeta"><label>סטטוס<select data-pmset="status">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select></label><label>עדיפות<select data-pmset="prio"><option value="">לא הוגדרה</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${p.start || p.hours ? `<div class="sub pmmetaext">${p.start ? 'התחלה ' + shortDate(p.start) : ''}${p.start && p.hours ? ' · ' : ''}${p.hours ? p.hours + ' שעות בשבוע' : ''}</div>` : ''}
+  const boxes = [guideBox(p), dilemmaBox(p), subBox(p)], pct = pmPct(p);
+  const meta = [a ? esc(a.icon + ' ' + a.name) : 'ללא תחום', pct === null ? '' : pct + '%', '⏳ ' + pmLeft(p), p.start ? 'התחלה ' + shortDate(p.start) : '', p.hours ? p.hours + ' שעות בשבוע' : ''].filter(Boolean).join(' · ');
+  return `<div class="top"><div class="row"><button class="iconbtn" data-act="pmBack" aria-label="חזרה למפה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="pmMore" data-id="${p.id}" aria-label="עוד" title="עוד">⋯</button></div></div>
+    <div class="pmsum">${p.outcome ? `<div class="pmoutcome">${esc(p.outcome)}</div>` : ''}<div class="sub">${pmParent(p) ? `<button type="button" class="lnk" data-act="pmOpen" data-id="${pmParent(p).id}">📂 ${esc(pmParent(p).title)}</button> · ` : ''}${meta}</div></div>
+    <div class="pmchips"><select class="pmchip" data-pmset="status" aria-label="סטטוס">${PM_STATUS.map(x => `<option value="${x[0]}" ${x[0] === st ? 'selected' : ''}>${x[1]} ${x[2]}</option>`).join('')}</select><select class="pmchip" data-pmset="prio" aria-label="עדיפות"><option value="">עדיפות</option>${PM_PRIO.map(([k, l]) => `<option value="${k}" ${p.prio === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${boxes.map(x => x.chip).join('')}</div>
+    ${boxes.map(x => x.panel).join('')}
     ${pmTabs(p)}
     ${pmNotesPeek(p)}
     ${pmTabOf(p) === 'notes' ? pmNotes(p) : pmTabOf(p) === 'lists' ? pmListsTab(p) : `${f ? `<div class="pmfocusbig" style="--pc:${pmColor(p)}"><div class="sub">🎯 המיקוד של השבוע</div><div class="row"><button class="check" data-act="toggleTask" data-id="${f.id}"></button><b class="grow" data-act="taskMenu" data-id="${f.id}">${esc(f.title)}</b></div>${p.focusSuccess ? `<div class="sub">הצלחה בסוף השבוע: ${esc(p.focusSuccess)}</div>` : ''}${p.focusValue ? `<div class="sub">מתוך הערך: <span class="pmval">${esc(p.focusValue)}</span></div>` : ''}<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">החלפת מיקוד</button></div>`
-      : `<div class="pmfocusbig empty" style="--pc:${pmColor(p)}">${wasF ? '<b>🎉 הפעולה המרכזית של השבוע הושלמה</b>' : '<div class="sub">אין מיקוד לשבוע (וזה בסדר)</div>'}<button class="btn ghost" data-act="pmFocusSet" data-id="${p.id}">${wasF ? 'בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button></div>`}
-    <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>${(p.tl && p.tl.length) ? projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : '<div class="sub">חלק את הפרויקט לשלבים לפי חודשים, וקשר לכל שלב פעולות.</div><div class="opt" style="margin:8px 0"><button data-act="tlAdd" data-p="' + p.id + '">＋ שלב ראשון בציר</button></div>'}
+      : `${wasF ? '<div class="sub"><b>🎉 הפעולה המרכזית של השבוע הושלמה</b></div>' : ''}`}
+    <div class="pmlinks">${f ? '' : `<button class="lnk" data-act="pmFocusSet" data-id="${p.id}">${wasF ? '🎯 בחר מיקוד חדש' : '🎯 בחר מיקוד לשבוע'}</button>`}${(p.tl && p.tl.length) ? '' : `<button class="lnk" data-act="tlAdd" data-p="${p.id}">🗓 ＋ ציר זמן</button>`}</div>
+    ${(p.tl && p.tl.length) ? '<div class="row" style="margin-top:12px"><h2 class="grow" style="margin:0">🗓 ציר זמן</h2></div>' + projTl(p) + '<div class="sub" style="text-align:center">לחיצה ארוכה על שלב וגרירה מעבירה אותו בין חודשים</div>' : ''}
     <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">תוכנית פעולה (${open.length})</h2></div>
     <div class="opt" style="margin:8px 0"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button>${p.parentId ? '' : `<button data-act="pmNewSub" data-id="${p.id}">📂 ＋ תת פרויקט</button>`}</div>
     <div id="pmlist">${open.map(rowH).join('') || '<div class="empty">אין עדיין פעולות. התקדמות תוצג כשיהיו</div>'}</div>
@@ -1949,7 +1950,7 @@ function pmDetail(p) {
 /* ---------- Project notes: free-text notes kept inside a project (tab next to the actions) ---------- */
 const pmTabOf = p => { const t = (state.pmTabs || {})[p.id]; return t === 'notes' || t === 'lists' ? t : 'act'; };
 const pmLists = p => D().lists.filter(l => l.projectId === p.id);
-const pmTabs = p => '<div class="opt pmtabs" style="margin:14px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'lists' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="lists">📋 רשימות' + (pmLists(p).length ? ' (' + pmLists(p).length + ')' : '') + '</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
+const pmTabs = p => '<div class="seg pmtabs" style="margin:8px 0 4px"><button class="' + (pmTabOf(p) === 'act' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="act">✅ פעולות</button><button class="' + (pmTabOf(p) === 'lists' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="lists">📋 רשימות' + (pmLists(p).length ? ' (' + pmLists(p).length + ')' : '') + '</button><button class="' + (pmTabOf(p) === 'notes' ? 'on' : '') + '" data-act="pmTab" data-id="' + p.id + '" data-t="notes">📝 הערות' + ((p.notes2 || []).length ? ' (' + p.notes2.length + ')' : '') + '</button></div>';
 const pmNotes = p => '<div class="opt" style="margin:8px 0"><button data-act="pmNoteEdit" data-p="' + p.id + '">＋ הערה חדשה</button></div>'
   + ((p.notes2 || []).map(n => '<div class="card" data-act="pmNoteEdit" data-p="' + p.id + '" data-id="' + n.id + '"><div class="t"><b>' + esc(n.title || 'בלי כותרת') + '</b></div><div class="sub" style="white-space:pre-wrap;max-height:4.8em;overflow:hidden">' + esc(n.text || '') + '</div><div class="meta"><span>' + shortDate(n.date) + '</span></div></div>').join('') || '<div class="empty">עוד אין הערות. כאן שומרים מידע שקשור לפרויקט.</div>');
 const pmNotesPeek = p => { // one line per note, shown under the tabs while another tab is open
@@ -2519,7 +2520,7 @@ const views = {
         const s = projState(p), open = s.ts.filter(t => !t.done), done = s.ts.filter(t => t.done);
         return `<div class="top"><div class="row"><button class="iconbtn" data-act="backProjects" aria-label="חזרה">${chev('r')}</button><h1>${esc(p.title)}</h1></div><div class="sw"><button class="iconbtn" data-act="renameProject" data-id="${p.id}" aria-label="שנה שם">✏️</button><button class="iconbtn" data-act="delProject" data-id="${p.id}" aria-label="מחק">🗑</button></div></div>
          <div class="card"><div class="row"><b class="grow">${s.done}/${s.total} פעולות הושלמו</b><span class="sub">${s.mins} ד׳ נותרו</span></div><div class="bar"><div style="width:${s.pct}%"></div></div></div>
-         ${guideBox(p)}${dilemmaBox(p)}
+         <div class="pmchips">${guideBox(p).chip}${dilemmaBox(p).chip}</div>${guideBox(p).panel}${dilemmaBox(p).panel}
          ${prioBox('project', p)}
          <div class="opt" style="margin-bottom:10px"><button data-act="projAddTask" data-id="${p.id}">＋ פעולה</button><button data-act="projBulk" data-id="${p.id}">📋 הזנה מרוכזת</button><button data-act="projAssign" data-id="${p.id}">🔗 שייך פעולות קיימות</button></div>
          <h2>פעולות בפרויקט (${open.length})</h2>${open.map(t => taskRow(t, true)).join('') || '<div class="empty">אין פעולות פתוחות. הוסף פעולה, או גרור אליו פעולות מכל הפעולות</div>'}
@@ -3576,6 +3577,7 @@ const A = {
   pmNew: () => { state.pmNewParent = ''; pmForm(); },
   pmNewSub: e => { state.pmNewParent = e.id; pmForm(); },
   pmEdit: e => pmForm(e.id),
+  pmMore: e => { const p = D().projects.find(x => x.id === e.id); if (p) sheet('<h1>' + esc(p.title) + '</h1><button class="btn" style="width:100%" data-act="pmEdit" data-id="' + p.id + '">✏️ עריכת הפרויקט</button><button class="btn danger" style="width:100%;margin-top:10px" data-act="delProjectSheet" data-id="' + p.id + '">🗑 מחק את הפרויקט</button><div class="actions"><button class="btn ghost" data-act="close">סגור</button></div>'); },
   pmStatusF: e => { state.pmStatus = e.k; render(); },
   pmHome: () => { D().assist.homeTab = D().assist.homeTab === 'map' ? '' : 'map'; Store.save(); render(); toast('<span>' + (D().assist.homeTab === 'map' ? '🏠 המפה תיפתח ראשונה בכל כניסה' : 'מסך הבית חזר להיות "היום"') + '</span><button data-act="toastClose" aria-label="סגור">✕</button>', 3500); },
   pmFocusSet: e => pmFocusSheet(e.id),
