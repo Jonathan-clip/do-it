@@ -839,3 +839,7 @@ html #view .pmchips .pmchip.dlhot{border-color:#e8a33d;background:color-mix(in s
 .pmpanel{padding:10px 14px 12px;margin-bottom:8px}
 .pmlinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:2px 0}
 .pmlinks .lnk{min-height:36px}
+
+/* all actions: one small pull-down filter instead of a row of buttons */
+.fltline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}
+html #view .fltline .fltsel{width:auto;min-height:34px;height:34px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
